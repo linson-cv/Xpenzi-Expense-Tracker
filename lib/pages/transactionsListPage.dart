@@ -3,7 +3,6 @@ import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/askAiBottomSheet.dart';
-import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/dropdownSelect.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
@@ -265,7 +264,8 @@ class TransactionsListPageState extends State<TransactionsListPage>
           builder: (context, value, widget) {
             return NestedScrollView(
               controller: _scrollController,
-              physics: value ? const NeverScrollableScrollPhysics() : scrollPhysics,
+              physics:
+                  value ? const NeverScrollableScrollPhysics() : scrollPhysics,
               headerSliverBuilder:
                   (BuildContext contextHeader, bool innerBoxIsScrolled) {
                 return <Widget>[
@@ -307,7 +307,8 @@ class TransactionsListPageState extends State<TransactionsListPage>
                                 searchFilters: searchFilters,
                                 onWalletSelected: (walletPk) {
                                   setState(() {
-                                    if (searchFilters.walletPks.contains(walletPk)) {
+                                    if (searchFilters.walletPks
+                                        .contains(walletPk)) {
                                       searchFilters.walletPks.remove(walletPk);
                                     } else {
                                       searchFilters.walletPks.add(walletPk);
@@ -330,8 +331,8 @@ class TransactionsListPageState extends State<TransactionsListPage>
                               selectFilters(context);
                             },
                             clearSearchFilters: clearSearchFilters,
-                            padding:
-                                const EdgeInsetsDirectional.symmetric(vertical: 5),
+                            padding: const EdgeInsetsDirectional.symmetric(
+                                vertical: 5),
                           ),
                         ),
                       ],
@@ -385,12 +386,11 @@ class TransactionsListPageState extends State<TransactionsListPage>
                                     : TransactionEntriesRenderType
                                         .implicitlyAnimatedSlivers,
                                 startDate,
-                                DateTime(startDate.year,
-                                    startDate.month + 1, startDate.day - 1),
+                                DateTime(startDate.year, startDate.month + 1,
+                                    startDate.day - 1),
                                 listID: pageId,
-                                noResultsMessage: "${"no-transactions-for".tr()} ${getMonth(startDate,
-                                        includeYear: startDate.year !=
-                                            DateTime.now().year)}.",
+                                noResultsMessage:
+                                    "${"no-transactions-for".tr()} ${getMonth(startDate, includeYear: startDate.year != DateTime.now().year)}.",
                                 showTotalCashFlow: true,
                                 enableSpendingSummary: true,
                                 showSpendingSummary: appStateSettings[
@@ -615,4 +615,3 @@ class PinnedAccountFilterChips extends StatelessWidget {
     );
   }
 }
-
