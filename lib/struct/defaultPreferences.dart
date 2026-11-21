@@ -52,7 +52,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "trashRetentionDays": 30,
     "notificationLogRetentionCount": "50",
     "autoInsertNotificationsDirectly": true,
-    "persistentBackgroundListener": true,
+    "persistentBackgroundListener": false,
     "showWalletSwitcher": false,
     "showWalletSwitcherFullScreen": false,
     "showWalletList": true,

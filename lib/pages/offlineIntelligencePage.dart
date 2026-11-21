@@ -567,16 +567,17 @@ class _OfflineIntelligencePageState extends State<OfflineIntelligencePage>
             ),
             const Divider(height: 1),
             SettingsContainerSwitch(
-              title: "Persistent Background Monitor",
+              title: "Real-Time Background Monitor",
               description: appStateSettings["persistentBackgroundListener"] == true
-                  ? "Maintains a silent, low-priority monitor so alerts are captured even when swiped away"
-                  : "Allow background execution only while app remains in memory",
+                  ? "Real-time mode: Keeps a persistent background service running for instant alerts & DB updates (uses more battery)"
+                  : "Battery Saver mode: Native OS listener silently queues alerts & syncs everything when you open Xpenzi",
               icon: Icons.shield_outlined,
-              initialValue: appStateSettings["persistentBackgroundListener"] ?? true,
+              initialValue: appStateSettings["persistentBackgroundListener"] ?? false,
               onSwitched: (val) async {
                 await updateSettings("persistentBackgroundListener", val,
                     updateGlobalState: true);
                 await updatePersistentBackgroundServiceNotification();
+                if (mounted) setState(() {});
               },
             ),
             const Divider(height: 1),

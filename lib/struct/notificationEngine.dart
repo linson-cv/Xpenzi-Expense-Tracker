@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:isolate';
 import 'dart:ui';
 import 'package:app_settings/app_settings.dart';
@@ -317,6 +318,56 @@ Future<int> populateDefaultScannerTemplatesIfEmpty({bool forceAll = false}) asyn
   }
 }
 
+bool _isDrainingNativeQueue = false;
+
+/// Drains notifications captured by the native Kotlin NotificationListenerService
+/// while the app was closed or asleep, and processes them through the standard pipeline.
+Future<int> drainNativeQueuedNotifications() async {
+  if (getPlatform(ignoreEmulation: true) != PlatformOS.isAndroid) return 0;
+  if (appStateSettings["notificationScanning"] != true) return 0;
+  if (_isDrainingNativeQueue) return 0;
+
+  _isDrainingNativeQueue = true;
+  int processedCount = 0;
+  try {
+    final String? rawJson =
+        await _kPermissionsChannel.invokeMethod<String>('drainQueuedNotifications');
+    if (rawJson == null || rawJson.isEmpty || rawJson == '[]') {
+      return 0;
+    }
+
+    final dynamic decoded = jsonDecode(rawJson);
+    if (decoded is! List || decoded.isEmpty) return 0;
+
+    for (final item in decoded) {
+      if (item is! Map) continue;
+      final int? tsMs = item['timestamp'] is int
+          ? item['timestamp'] as int
+          : int.tryParse(item['timestamp']?.toString() ?? '');
+      final DateTime? overrideTs = tsMs != null && tsMs > 0
+          ? DateTime.fromMillisecondsSinceEpoch(tsMs)
+          : null;
+      final event = ServiceNotificationEvent(
+        packageName: item['packageName']?.toString(),
+        title: item['title']?.toString(),
+        content: item['content']?.toString(),
+        hasRemoved: false,
+        onGoing: false,
+      );
+      await onNotification(event, overrideTimestamp: overrideTs);
+      processedCount++;
+    }
+    if (processedCount > 0) {
+      print("[NotificationEngine] Processed $processedCount queued native notification(s).");
+    }
+  } catch (e, stack) {
+    print("[NotificationEngine] Error draining native notification queue: $e\n$stack");
+  } finally {
+    _isDrainingNativeQueue = false;
+  }
+  return processedCount;
+}
+
 Future<void> updatePersistentBackgroundServiceNotification() async {
   if (getPlatform(ignoreEmulation: true) != PlatformOS.isAndroid) return;
 
@@ -351,6 +402,9 @@ Future initNotificationScanning() async {
       await startBackgroundListenerService();
     }
     
+    // Drain any notifications captured natively while the app was closed
+    await drainNativeQueuedNotifications();
+
     // Always maintain main isolate listener subscription as well
     await notificationListenerSubscription?.cancel();
     notificationListenerSubscription =
@@ -367,6 +421,56 @@ Future initNotificationScanning() async {
       },
     );
   }
+}
+
+Future<bool> promptMonitoringModePopup(BuildContext context) async {
+  BuildContext? popupContext =
+      context.mounted ? context : navigatorKey.currentContext;
+  if (popupContext == null) return false;
+
+  final Completer<bool> completer = Completer<bool>();
+
+  openPopup(
+    popupContext,
+    title: "Choose Monitoring Mode",
+    icon: Icons.bolt_rounded,
+    barrierDismissible: true,
+    description:
+        "How should Xpenzi process bank & payment alerts?\n\n"
+        "🔋 Battery Saver (Recommended)\n"
+        "Native OS listener silently queues alerts & syncs everything when you open Xpenzi. Minimal battery use.\n\n"
+        "⚡ Real-Time Monitor\n"
+        "Keeps a persistent background service running for instant alerts & DB updates (uses more battery).\n\n"
+        "You can switch this anytime in Settings > Offline Intelligence.",
+    onSubmitLabel: "Battery Saver",
+    onCancelLabel: "Real-Time",
+    onSubmit: () async {
+      popRoute(popupContext);
+      await updateSettings("persistentBackgroundListener", false,
+          updateGlobalState: true);
+      await updatePersistentBackgroundServiceNotification();
+      openSnackbar(
+        SnackbarMessage(
+          title: "Battery Saver Mode Active",
+          icon: Icons.battery_saver_rounded,
+          description:
+              "Alerts will be queued silently and synced when you open Xpenzi.",
+        ),
+      );
+      if (!completer.isCompleted) completer.complete(false);
+    },
+    onCancel: () async {
+      popRoute(popupContext);
+      await updateSettings("persistentBackgroundListener", true,
+          updateGlobalState: true);
+      await updatePersistentBackgroundServiceNotification();
+      if (!completer.isCompleted) completer.complete(true);
+    },
+  ).then((_) {
+    if (!completer.isCompleted) completer.complete(false);
+  });
+
+  return completer.future;
 }
 
 Future<void> promptBatteryOptimizationPopup(BuildContext context) async {
@@ -681,13 +785,22 @@ Future<bool> requestReadNotificationPermission({
           await populateDefaultScannerTemplatesIfEmpty(forceAll: true);
           await initNotificationScanning();
 
-          // 3. Battery optimization popup; on accept open settings and wait for return
-          if (showBatteryPopup) {
+          // 3. Ask user whether they prefer Battery Saver (Native Queue) or Real-Time Monitor
+          await Future.delayed(const Duration(milliseconds: 350));
+          BuildContext? ctx = navigatorKey.currentContext ??
+              (popupContext.mounted ? popupContext : null);
+          bool useRealTime = false;
+          if (ctx != null) {
+            useRealTime = await promptMonitoringModePopup(ctx);
+          }
+
+          // 4. Only prompt for battery optimization exemption if user chose Real-Time mode
+          if (useRealTime && showBatteryPopup) {
             await Future.delayed(const Duration(milliseconds: 350));
-            BuildContext? ctx = navigatorKey.currentContext ??
+            BuildContext? batteryCtx = navigatorKey.currentContext ??
                 (popupContext.mounted ? popupContext : null);
-            if (ctx != null) {
-              await promptBatteryOptimizationPopup(ctx);
+            if (batteryCtx != null) {
+              await promptBatteryOptimizationPopup(batteryCtx);
             }
           }
 
@@ -789,11 +902,25 @@ bool openOfflineIntelligenceReminderCheck(BuildContext context) {
 final Map<String, DateTime> _recentlyProcessedNotificationKeys = {};
 final Map<String, DateTime> _recentRawEventSignatures = {};
 
-onNotification(ServiceNotificationEvent event) async {
+onNotification(
+  ServiceNotificationEvent event, {
+  DateTime? overrideTimestamp,
+}) async {
   try {
     // 1. Ignore notification removal/dismissal or ongoing media/service events
     if (event.hasRemoved == true || event.onGoing == true) {
       return;
+    }
+
+    // If this arrived via the live stream while the app is open, remove any matching
+    // copy from the native queue so it won't be re-processed on a later app resume.
+    if (overrideTimestamp == null &&
+        getPlatform(ignoreEmulation: true) == PlatformOS.isAndroid) {
+      _kPermissionsChannel.invokeMethod('removeQueuedNotification', {
+        'packageName': event.packageName ?? '',
+        'title': event.title ?? '',
+        'content': event.content ?? '',
+      }).catchError((_) {});
     }
 
     // 1b. Deduplicate raw event within 4 seconds (in case both main stream and background isolate forward it)
@@ -841,7 +968,10 @@ onNotification(ServiceNotificationEvent event) async {
     if (recentCapturedNotifications.length > maxCount) {
       recentCapturedNotifications.removeRange(maxCount, recentCapturedNotifications.length);
     }
-    await queueTransactionFromMessage(messageString, dateTime: DateTime.now());
+    await queueTransactionFromMessage(
+      messageString,
+      dateTime: overrideTimestamp ?? DateTime.now(),
+    );
   } catch (e, stack) {
     print("[NotificationEngine] Error in onNotification: $e\n$stack");
     recordAppError("NotificationListenerError", e, stackTrace: stack);

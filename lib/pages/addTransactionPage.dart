@@ -11,6 +11,7 @@ import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/sharedBudgetSettings.dart';
 import 'package:budget/pages/transactionsListPage.dart';
+import 'package:budget/struct/autoTransactionTracker.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/ai/aiManager.dart';
 import 'package:budget/struct/navBarIconsData.dart';
@@ -558,6 +559,10 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       if (rowId != null) {
         final Transaction transactionJustAdded =
             await database.getTransactionFromRowId(rowId);
+        if (widget.transaction != null) {
+          dismissPendingReviewByTransactionPk(
+              transactionJustAdded.transactionPk);
+        }
         print("Transaction just added:");
         print(transactionJustAdded);
 

@@ -117,6 +117,36 @@ class MainActivity: FlutterFragmentActivity() {
                         openAppDetailsSettings()
                         result.success(true)
                     }
+                    "drainQueuedNotifications" -> {
+                        try {
+                            result.success(XpenziNotificationListenerService.drainQueue(applicationContext))
+                        } catch (e: Exception) {
+                            result.success("[]")
+                        }
+                    }
+                    "getQueuedNotificationCount" -> {
+                        try {
+                            result.success(XpenziNotificationListenerService.getQueueCount(applicationContext))
+                        } catch (e: Exception) {
+                            result.success(0)
+                        }
+                    }
+                    "removeQueuedNotification" -> {
+                        try {
+                            val pkg = call.argument<String>("packageName") ?: ""
+                            val title = call.argument<String>("title") ?: ""
+                            val content = call.argument<String>("content") ?: ""
+                            XpenziNotificationListenerService.removeMatching(
+                                applicationContext,
+                                pkg,
+                                title,
+                                content
+                            )
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }

@@ -585,26 +585,32 @@ class _MorePagesState extends State<MorePages> {
                 ),
               ),
             ),
-            ReorderableGridView.count(
-              key: ValueKey("reorder_grid_${orderedKeys.join('_')}"),
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: 2.3,
-              crossAxisSpacing: 6,
-              mainAxisSpacing: 6,
-              onReorder: (oldIndex, newIndex) async {
-                HapticFeedback.mediumImpact();
-                final newOrder = List<String>.from(orderedKeys);
-                final item = newOrder.removeAt(oldIndex);
-                newOrder.insert(newIndex, item);
-                await _saveOrder(newOrder);
-                setState(() {});
-                return true;
-              },
-              children: [
-                for (String key in orderedKeys)
-                  if (catalogue.containsKey(key))
+            Builder(builder: (context) {
+              const isPremiumVisible = false;
+              final editKeys = orderedKeys
+                  .where((k) => isPremiumVisible || k != "premium")
+                  .where((k) => catalogue.containsKey(k))
+                  .toList();
+
+              return ReorderableGridView.count(
+                key: ValueKey("reorder_grid_${editKeys.join('_')}"),
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                childAspectRatio: 2.3,
+                crossAxisSpacing: 6,
+                mainAxisSpacing: 6,
+                onReorder: (oldIndex, newIndex) async {
+                  HapticFeedback.mediumImpact();
+                  final newOrder = List<String>.from(editKeys);
+                  final item = newOrder.removeAt(oldIndex);
+                  newOrder.insert(newIndex, item);
+                  await _saveOrder(newOrder);
+                  setState(() {});
+                  return true;
+                },
+                children: [
+                  for (String key in editKeys)
                     _GridCardWrapper(
                       key: ValueKey(key),
                       card: catalogue[key]!,
@@ -612,8 +618,9 @@ class _MorePagesState extends State<MorePages> {
                       isVisible: !hidden.contains(key),
                       onToggleVisibility: () => setState(() => _toggleVisibility(key, hidden)),
                     ),
-              ],
-            ),
+                ],
+              );
+            }),
             const SizedBox(height: 80),
           ] else ...[
             // ────────────────────────────────────────────────────────────

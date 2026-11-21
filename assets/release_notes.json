@@ -1,14 +1,28 @@
 {
-  "version": "1.4.7+44",
-  "releaseName": "v1.4.7 Dynamic App Bar, Account Balance Migration & UI Polish",
-  "releasedDate": "2026-11-17",
+  "version": "1.4.8+45",
+  "releaseName": "v1.4.8 Battery-Saver Listener, Faster Ask AI & UI Fixes",
+  "releasedDate": "2026-11-21",
   "majorChanges": [],
   "notes": [
-    "🧭 Dynamic Top Bar Overflow: App bars across the app now automatically group extra action buttons into a More (⋮) menu on narrower screens so titles never overlap icons",
-    "💚❤️ Automatic Account Colors & Arrows: Migrated existing and restored settings so home screen account balances and totals display green/red colors with directional arrows",
-    "📜 Full Changelog History: Changelog now displays all previous releases with cleanly wrapping release title badges"
+    "🔋 Battery-Saver Notification Listener: Added a lightweight native Android notification queue that captures bank & payment alerts while closed and syncs them on app open—with a setup prompt and settings toggle to choose Battery Saver or Real-Time Monitor",
+    "⚡ Faster & More Accurate Ask AI: Added an instant on-device query parser, single-pass LLM query planning, multi-currency totals, and removed duplicate loading spinners",
+    "✅ Auto-Recorded Review Fix: Reviewed, edited, and saved auto-recorded transactions now stay dismissed reliably across background and UI isolates",
+    "🧭 Transactions Top Bar: Shows all action icons on load and collapses them into the More (⋮) menu while scrolling",
+    "📂 Grouped Accordion FAQ: Organized Guide / FAQ into clean category sections with expandable accordions",
+    "✨ Explore Edit Fix: Hidden/disabled Premium card no longer appears in Explore edit mode"
   ],
   "previousReleases": [
+    {
+      "version": "1.4.7+44",
+      "releaseName": "v1.4.7 Dynamic App Bar, Account Balance Migration & UI Polish",
+      "releasedDate": "2026-11-17",
+      "majorChanges": [],
+      "notes": [
+        "🧭 Dynamic Top Bar Overflow: App bars across the app now automatically group extra action buttons into a More (⋮) menu on narrower screens so titles never overlap icons",
+        "💚❤️ Automatic Account Colors & Arrows: Migrated existing and restored settings so home screen account balances and totals display green/red colors with directional arrows",
+        "📜 Full Changelog History: Changelog now displays all previous releases with cleanly wrapping release title badges"
+      ]
+    },
     {
       "version": "1.4.6+43",
       "releaseName": "v1.4.6 Header Spacing, Full Changelog & UI Fixes",

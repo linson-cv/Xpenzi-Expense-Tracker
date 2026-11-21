@@ -57,14 +57,19 @@ class AutoAddedTransactionInfo {
 final List<AutoAddedTransactionInfo> _pendingReviewTransactions = [];
 final Set<String> _dismissedReviewKeys = {};
 final ValueNotifier<int> pendingReviewTransactionsNotifier = ValueNotifier<int>(0);
+Future<void> _prefsWriteQueue = Future<void>.value();
 
 List<AutoAddedTransactionInfo> getPendingReviewTransactions() {
   return List.unmodifiable(_pendingReviewTransactions);
 }
 
+void _enqueuePrefsWrite(Future<void> Function() action) {
+  _prefsWriteQueue = _prefsWriteQueue.then((_) => action()).catchError((_) {});
+}
+
 void _recordDismissedKey(String key) {
   _dismissedReviewKeys.add(key);
-  try {
+  _enqueuePrefsWrite(() async {
     List<String> savedDismissed =
         sharedPreferences.getStringList("dismissed_review_transaction_keys") ?? [];
     if (!savedDismissed.contains(key)) {
@@ -72,23 +77,24 @@ void _recordDismissedKey(String key) {
       if (savedDismissed.length > 100) {
         savedDismissed = savedDismissed.sublist(savedDismissed.length - 100);
       }
-      sharedPreferences.setStringList(
+      await sharedPreferences.setStringList(
           "dismissed_review_transaction_keys", savedDismissed);
     }
-  } catch (_) {}
+  });
 }
 
 void _savePendingToPrefs() {
-  try {
-    List<String> list = _pendingReviewTransactions.map((e) => jsonEncode(e.toMap())).toList();
-    sharedPreferences.setStringList("pending_review_transactions_json", list);
-  } catch (e) {
-    print("Error saving pending transactions to prefs: $e");
-  }
+  final List<String> list =
+      _pendingReviewTransactions.map((e) => jsonEncode(e.toMap())).toList();
+  _enqueuePrefsWrite(() async {
+    await sharedPreferences.setStringList("pending_review_transactions_json", list);
+  });
 }
 
 Future<void> syncPendingReviewTransactionsFromPrefs() async {
   try {
+    // Ensure any in-flight dismissals/saves finish before reloading from disk
+    await _prefsWriteQueue;
     await sharedPreferences.reload();
     final List<String> savedDismissed =
         sharedPreferences.getStringList("dismissed_review_transaction_keys") ?? [];
@@ -168,6 +174,19 @@ void dismissPendingReviewTransaction(int index) {
   if (index >= 0 && index < _pendingReviewTransactions.length) {
     final removed = _pendingReviewTransactions.removeAt(index);
     _recordDismissedKey(removed.uniqueKey);
+    pendingReviewTransactionsNotifier.value = _pendingReviewTransactions.length;
+    _savePendingToPrefs();
+  }
+}
+
+void dismissPendingReviewByTransactionPk(String? transactionPk) {
+  if (transactionPk == null || transactionPk.isEmpty) return;
+  final String pkKey = "pk_$transactionPk";
+  _recordDismissedKey(pkKey);
+  final int prevLen = _pendingReviewTransactions.length;
+  _pendingReviewTransactions
+      .removeWhere((item) => item.transactionPk == transactionPk);
+  if (_pendingReviewTransactions.length != prevLen) {
     pendingReviewTransactionsNotifier.value = _pendingReviewTransactions.length;
     _savePendingToPrefs();
   }

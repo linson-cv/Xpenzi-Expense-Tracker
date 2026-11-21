@@ -583,6 +583,7 @@ class BackgroundNotificationTaskHandler extends TaskHandler {
 
         // 2. Sync to SharedPreferences for UI review banner on Home Page
         try {
+          await _bgPrefs?.reload();
           final Set<String> dismissedKeys = (_bgPrefs
                       ?.getStringList("dismissed_review_transaction_keys") ??
                   [])

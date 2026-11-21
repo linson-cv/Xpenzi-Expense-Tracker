@@ -170,16 +170,12 @@ class _AskAiBottomSheetState extends State<AskAiBottomSheet> {
           IconButton(
             onPressed:
                 _isLoading ? null : () => _submitQuery(_queryController.text),
-            icon: _isLoading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
-                  )
-                : Icon(
-                    Icons.arrow_upward_rounded,
-                    color: theme.colorScheme.primary,
-                  ),
+            icon: Icon(
+              Icons.arrow_upward_rounded,
+              color: _isLoading
+                  ? theme.colorScheme.onSurface.withValues(alpha: 0.35)
+                  : theme.colorScheme.primary,
+            ),
           ),
         ],
       ),

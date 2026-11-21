@@ -216,6 +216,7 @@ class _InitializeAppState extends State<InitializeApp> {
           updateGlobalAppLifecycleState: true,
           onAppResume: () async {
             await setHighRefreshRate();
+            await drainNativeQueuedNotifications();
             checkAndShowAutoAddedTransactionsSummary();
           },
           child: InitializeBiometrics(

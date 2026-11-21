@@ -4,6 +4,7 @@ import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/askAiBottomSheet.dart';
 import 'package:budget/widgets/button.dart';
+import 'package:budget/widgets/dropdownSelect.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -41,6 +42,7 @@ class TransactionsListPageState extends State<TransactionsListPage>
   final pageId = "Transactions";
   final ScrollController _scrollController = ScrollController();
   final PageController _pageController = PageController(initialPage: 1000000);
+  final ValueNotifier<bool> _isScrolled = ValueNotifier<bool>(false);
   List<int> selectedTransactionIDs = [];
   GlobalKey<MonthSelectorState> monthSelectorStateKey = GlobalKey();
   SearchFilters searchFilters = SearchFilters();
@@ -65,9 +67,18 @@ class TransactionsListPageState extends State<TransactionsListPage>
     }
   }
 
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final bool scrolled = _scrollController.offset > 36;
+    if (scrolled != _isScrolled.value) {
+      _isScrolled.value = scrolled;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     searchFilters.loadFilterString(
       appStateSettings["transactionsListPageSetFiltersString"],
       skipDateTimeRange: true,
@@ -77,6 +88,8 @@ class TransactionsListPageState extends State<TransactionsListPage>
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _isScrolled.dispose();
     _scrollController.dispose();
     _pageController.dispose();
     super.dispose();
@@ -156,90 +169,94 @@ class TransactionsListPageState extends State<TransactionsListPage>
       selectedTransactionsAppBar: SelectedTransactionsAppBar(pageID: pageId),
       scrollbar: false,
       actions: [
-        IconButton(
-          padding: const EdgeInsetsDirectional.all(6),
-          constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-          tooltip: "Ask AI",
-          onPressed: () {
-            openAskAiBottomSheet(context);
-          },
-          icon: const Icon(Icons.auto_awesome_rounded),
-        ),
-        IconButton(
-          padding: const EdgeInsetsDirectional.all(6),
-          constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-          tooltip: "search-transactions".tr(),
-          onPressed: () {
-            pushRoute(context, const TransactionsSearchPage());
-          },
-          icon: Icon(
-            appStateSettings["outlinedIcons"]
-                ? Icons.search_outlined
-                : Icons.search_rounded,
-          ),
-        ),
-        IconButton(
-          tooltip: "filters".tr(),
-          onPressed: () {
-            selectFilters(context);
-          },
-          padding: const EdgeInsetsDirectional.all(6),
-          constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-          icon: SelectedIconForIconButton(
-            iconData: appStateSettings["outlinedIcons"]
-                ? Icons.filter_alt_outlined
-                : Icons.filter_alt_rounded,
-            isSelected: searchFilters.isClear() == false,
-          ),
-        ),
-        IconButton(
-          tooltip: "sort".tr(),
-          onPressed: () {
-            selectSort(context);
-          },
-          padding: const EdgeInsetsDirectional.all(6),
-          constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-          icon: SelectedIconForIconButton(
-            iconData: appStateSettings["outlinedIcons"]
-                ? Icons.sort_outlined
-                : Icons.sort_rounded,
-            isSelected: searchFilters.sortOption != TransactionSortOption.dateCreated || searchFilters.sortAscending != false,
-          ),
-        ),
-        IconButton(
-          tooltip: "preferences".tr(),
-          padding: const EdgeInsetsDirectional.all(6),
-          constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-          onPressed: () {
-            openBottomSheet(
-              context,
-              PopupFramework(
-                title: "preferences".tr(),
-                child: StatefulBuilder(
-                  builder: (context, setPopupState) {
-                    return SettingsContainerSwitch(
-                      title: "Pin Account Filters",
-                      description: "Keep account quick-filter chips visible at the top of the transaction list",
-                      icon: appStateSettings["outlinedIcons"]
-                          ? Icons.push_pin_outlined
-                          : Icons.push_pin_rounded,
-                      initialValue: appStateSettings["pinAccountFilters"] == true,
-                      onSwitched: (value) {
-                        updateSettings("pinAccountFilters", value, updateGlobalState: true);
-                        setPopupState(() {});
-                        setState(() {});
-                      },
+        ValueListenableBuilder<bool>(
+          valueListenable: _isScrolled,
+          builder: (context, isScrolled, _) {
+            return CustomPopupMenuButton(
+              showButtons: !isScrolled,
+              keepOutFirst: false,
+              buttonPadding: 6,
+              items: [
+                DropdownItemMenu(
+                  id: "ask-ai",
+                  label: "Ask AI",
+                  icon: Icons.auto_awesome_rounded,
+                  action: () {
+                    openAskAiBottomSheet(context);
+                  },
+                ),
+                DropdownItemMenu(
+                  id: "search",
+                  label: "search-transactions".tr(),
+                  icon: appStateSettings["outlinedIcons"]
+                      ? Icons.search_outlined
+                      : Icons.search_rounded,
+                  action: () {
+                    pushRoute(context, const TransactionsSearchPage());
+                  },
+                ),
+                DropdownItemMenu(
+                  id: "filters",
+                  label: "filters".tr(),
+                  icon: appStateSettings["outlinedIcons"]
+                      ? Icons.filter_alt_outlined
+                      : Icons.filter_alt_rounded,
+                  selected: searchFilters.isClear() == false,
+                  action: () {
+                    selectFilters(context);
+                  },
+                ),
+                DropdownItemMenu(
+                  id: "sort",
+                  label: "sort".tr(),
+                  icon: appStateSettings["outlinedIcons"]
+                      ? Icons.sort_outlined
+                      : Icons.sort_rounded,
+                  selected: searchFilters.sortOption !=
+                          TransactionSortOption.dateCreated ||
+                      searchFilters.sortAscending != false,
+                  action: () {
+                    selectSort(context);
+                  },
+                ),
+                DropdownItemMenu(
+                  id: "preferences",
+                  label: "preferences".tr(),
+                  icon: appStateSettings["outlinedIcons"]
+                      ? Icons.settings_outlined
+                      : Icons.settings_rounded,
+                  action: () {
+                    openBottomSheet(
+                      context,
+                      PopupFramework(
+                        title: "preferences".tr(),
+                        child: StatefulBuilder(
+                          builder: (context, setPopupState) {
+                            return SettingsContainerSwitch(
+                              title: "Pin Account Filters",
+                              description:
+                                  "Keep account quick-filter chips visible at the top of the transaction list",
+                              icon: appStateSettings["outlinedIcons"]
+                                  ? Icons.push_pin_outlined
+                                  : Icons.push_pin_rounded,
+                              initialValue:
+                                  appStateSettings["pinAccountFilters"] == true,
+                              onSwitched: (value) {
+                                updateSettings("pinAccountFilters", value,
+                                    updateGlobalState: true);
+                                setPopupState(() {});
+                                setState(() {});
+                              },
+                            );
+                          },
+                        ),
+                      ),
                     );
                   },
                 ),
-              ),
+              ],
             );
           },
-          icon: Icon(
-            appStateSettings["outlinedIcons"]
-                ? Icons.settings_outlined
-                : Icons.settings_rounded,
-          ),
         ),
       ],
       customScrollViewBuilder: (_, scrollPhysics, sliverAppBar) {
