@@ -5,6 +5,8 @@ import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/ai/aiManager.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/struct/settings.dart';
+import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +17,7 @@ enum AiAggregationType {
   min,
   avg,
   count,
+  topCategories,
 }
 
 enum AiSortBy {
@@ -29,8 +32,11 @@ class AiQueryParsedFilter {
   final DateTime? startDate;
   final DateTime? endDate;
   final String? categoryName;
+  final String? walletName;
   final String? searchQuery;
   final bool? isIncome;
+  final double? minAmount;
+  final double? maxAmount;
   final AiAggregationType aggregation;
   final AiSortBy sortBy;
 
@@ -39,8 +45,11 @@ class AiQueryParsedFilter {
     this.startDate,
     this.endDate,
     this.categoryName,
+    this.walletName,
     this.searchQuery,
     this.isIncome,
+    this.minAmount,
+    this.maxAmount,
     this.aggregation = AiAggregationType.sum,
     this.sortBy = AiSortBy.dateDesc,
   });
@@ -49,8 +58,12 @@ class AiQueryParsedFilter {
       startDate != null ||
       endDate != null ||
       (categoryName != null && categoryName!.trim().isNotEmpty) ||
+      (walletName != null && walletName!.trim().isNotEmpty) ||
       (searchQuery != null && searchQuery!.trim().isNotEmpty) ||
-      isIncome != null;
+      isIncome != null ||
+      minAmount != null ||
+      maxAmount != null ||
+      aggregation == AiAggregationType.topCategories;
 
   factory AiQueryParsedFilter.fromMap(Map<String, dynamic> map) {
     DateTime? sDate;
@@ -68,6 +81,11 @@ class AiQueryParsedFilter {
       "min" || "smallest" || "lowest" => AiAggregationType.min,
       "avg" || "average" => AiAggregationType.avg,
       "count" => AiAggregationType.count,
+      "top_categories" ||
+      "topcategories" ||
+      "breakdown" ||
+      "by_category" =>
+        AiAggregationType.topCategories,
       _ => AiAggregationType.sum,
     };
 
@@ -75,7 +93,8 @@ class AiQueryParsedFilter {
     final sortBy = switch (sortRaw) {
       "amount_desc" => AiSortBy.amountDesc,
       "amount_asc" => AiSortBy.amountAsc,
-      _ => aggregation == AiAggregationType.max
+      _ => (aggregation == AiAggregationType.max ||
+              aggregation == AiAggregationType.topCategories)
           ? AiSortBy.amountDesc
           : aggregation == AiAggregationType.min
               ? AiSortBy.amountAsc
@@ -87,11 +106,20 @@ class AiQueryParsedFilter {
       startDate: sDate,
       endDate: eDate,
       categoryName: _nullIfEmpty(map["category"]?.toString()),
+      walletName: _nullIfEmpty(map["wallet"]?.toString()),
       searchQuery: _nullIfEmpty(map["searchQuery"]?.toString()),
       isIncome: map["isIncome"] is bool ? map["isIncome"] as bool : null,
+      minAmount: _parsePositiveAmount(map["minAmount"]),
+      maxAmount: _parsePositiveAmount(map["maxAmount"]),
       aggregation: aggregation,
       sortBy: sortBy,
     );
+  }
+
+  static double? _parsePositiveAmount(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value.toDouble().abs();
+    return double.tryParse(value.toString().trim())?.abs();
   }
 
   static String? _nullIfEmpty(String? value) {
@@ -140,12 +168,23 @@ class AskAiQueryEngine {
   }) async {
     final now = DateTime.now();
 
-    // 1. Fetch live categories for semantic matching
+    // 1. Fetch live categories and wallets for semantic matching
     final allCategories = await _loadAllCategories();
     final categoryNames = allCategories.map((c) => c.name).toSet().toList();
 
+    AllWallets? allWallets;
+    try {
+      allWallets = Provider.of<AllWallets>(context, listen: false);
+    } catch (_) {}
+
+    final List<TransactionWallet> wallets =
+        allWallets?.list ?? await _loadAllWallets();
+    final walletNames = appStateSettings["aiShareAccountNames"] == false
+        ? <String>[]
+        : wallets.map((w) => w.name).toSet().toList();
+
     // 2. Try fast deterministic local parse first
-    final localHint = _tryLocalParse(query, now, allCategories);
+    final localHint = _tryLocalParse(query, now, allCategories, wallets);
 
     AiQueryParsedFilter parsedFilter;
     if (localHint.isComplete) {
@@ -156,6 +195,7 @@ class AskAiQueryEngine {
         query: query,
         now: now,
         categoryNames: categoryNames,
+        walletNames: walletNames,
       );
 
       // Merge LLM output with local hints so date/polarity/aggregation never drop
@@ -163,15 +203,19 @@ class AskAiQueryEngine {
 
       if (!parsedFilter.hasAnyFilter) {
         throw Exception(
-          "Could not understand that query. Try including a timeframe, category, or keyword (e.g. \"spent this month\" or \"groceries last week\").",
+          "Could not understand that query. Try including a timeframe, category, account, or keyword (e.g. \"spent this month\" or \"groceries last week\").",
         );
       }
     }
 
-    // 4. Resolve matched Category FK
-    final matchedCategoryPk = _resolveCategoryPk(
+    // 4. Resolve matched Category / Subcategory and Wallet FKs
+    final matchedCategory = _resolveCategory(
       categoryName: parsedFilter.categoryName,
       allCategories: allCategories,
+    );
+    final matchedWalletPk = _resolveWalletPk(
+      walletName: parsedFilter.walletName,
+      wallets: wallets,
     );
 
     // 5. Construct SearchFilters for local SQLite query
@@ -181,11 +225,17 @@ class AskAiQueryEngine {
       now: now,
     );
 
+    final bool isSubcategory =
+        matchedCategory != null && matchedCategory.mainCategoryPk != null;
+
     final searchFilters = SearchFilters(
       dateTimeRange: dateRange,
-      categoryPks: matchedCategoryPk != null ? [matchedCategoryPk] : [],
+      walletPks: matchedWalletPk != null ? [matchedWalletPk] : [],
+      categoryPks: (matchedCategory != null && !isSubcategory)
+          ? [matchedCategory.categoryPk]
+          : [],
+      subcategoryPks: isSubcategory ? [matchedCategory.categoryPk] : [],
       searchQuery: parsedFilter.searchQuery,
-      paidStatus: [PaidStatus.paid],
       expenseIncome: parsedFilter.isIncome == true
           ? [ExpenseIncome.income]
           : parsedFilter.isIncome == false
@@ -193,13 +243,12 @@ class AskAiQueryEngine {
               : [],
     );
 
-    // 6. Query Drift SQLite locally
-    final matchingTransactions = await _fetchMatchingTransactions(searchFilters);
-
-    AllWallets? allWallets;
-    try {
-      allWallets = Provider.of<AllWallets>(context, listen: false);
-    } catch (_) {}
+    // 6. Query Drift SQLite locally (filtering paid == true and excluding balance corrections)
+    List<TransactionWithCategory> matchingTransactions =
+        await _fetchMatchingTransactions(
+      searchFilters,
+      includeBalanceCorrections: matchedCategory?.categoryPk == "0",
+    );
 
     // Helper to convert transaction amount to primary currency
     double normalizedAmount(Transaction tx) {
@@ -209,7 +258,21 @@ class AskAiQueryEngine {
       return tx.amount.abs() * ratio;
     }
 
-    // 7. Sort transactions if requested (e.g. biggest/smallest expense)
+    // 6b. Apply positive amount thresholds in Dart on multi-currency normalized values
+    if (parsedFilter.minAmount != null || parsedFilter.maxAmount != null) {
+      matchingTransactions = matchingTransactions.where((item) {
+        final amt = normalizedAmount(item.transaction);
+        if (parsedFilter.minAmount != null && amt < parsedFilter.minAmount!) {
+          return false;
+        }
+        if (parsedFilter.maxAmount != null && amt > parsedFilter.maxAmount!) {
+          return false;
+        }
+        return true;
+      }).toList();
+    }
+
+    // 7. Sort transactions if requested (e.g. biggest/smallest expense, top categories)
     if (parsedFilter.sortBy == AiSortBy.amountDesc) {
       matchingTransactions.sort(
         (a, b) => normalizedAmount(b.transaction)
@@ -227,6 +290,8 @@ class AskAiQueryEngine {
     if (matchingTransactions.isNotEmpty) {
       switch (parsedFilter.aggregation) {
         case AiAggregationType.sum:
+        case AiAggregationType.count:
+        case AiAggregationType.topCategories:
           for (final item in matchingTransactions) {
             metricAmount += normalizedAmount(item.transaction);
           }
@@ -244,17 +309,10 @@ class AskAiQueryEngine {
           }
           metricAmount = sum / matchingTransactions.length;
           break;
-        case AiAggregationType.count:
-          for (final item in matchingTransactions) {
-            metricAmount += normalizedAmount(item.transaction);
-          }
-          break;
       }
     }
 
-    final formattedMetric = allWallets != null
-        ? convertToMoney(allWallets, metricAmount)
-        : metricAmount.toStringAsFixed(2);
+    final formattedMetric = _formatMoney(allWallets, metricAmount);
 
     // 9. Format exact, instant answer locally (no 2nd LLM round-trip)
     final answer = _formatLocalAnswer(
@@ -262,6 +320,8 @@ class AskAiQueryEngine {
       formattedAmount: formattedMetric,
       transactions: matchingTransactions,
       dateRange: dateRange,
+      allWallets: allWallets,
+      normalizedAmount: normalizedAmount,
     );
 
     return AiQueryResult(
@@ -279,6 +339,7 @@ class AskAiQueryEngine {
     String query,
     DateTime now,
     List<TransactionCategory> allCategories,
+    List<TransactionWallet> wallets,
   ) {
     final lower = query.toLowerCase().trim();
     final tokens = lower
@@ -324,7 +385,26 @@ class AskAiQueryEngine {
     // Detect aggregation
     AiAggregationType aggregation = AiAggregationType.sum;
     AiSortBy sortBy = AiSortBy.dateDesc;
-    if (tokens.any((t) => const {
+    final bool isTopCategories = lower.contains('top categories') ||
+        lower.contains('most spent') ||
+        lower.contains('spend the most') ||
+        lower.contains('spent the most') ||
+        lower.contains('where did my money go') ||
+        lower.contains('breakdown') ||
+        lower.contains('by category');
+
+    if (isTopCategories) {
+      aggregation = AiAggregationType.topCategories;
+      sortBy = AiSortBy.amountDesc;
+      if (isIncome == null &&
+          (lower.contains('most spent') ||
+              lower.contains('spend the most') ||
+              lower.contains('spent the most') ||
+              lower.contains('where did my money go') ||
+              lower.contains('top spending'))) {
+        isIncome = false;
+      }
+    } else if (tokens.any((t) => const {
           'biggest',
           'largest',
           'highest',
@@ -354,6 +434,7 @@ class AskAiQueryEngine {
     DateTime? startDate;
     DateTime? endDate;
     String? matchedDatePhrase;
+    bool hasExplicitTimeframe = false;
 
     final todayStart = DateTime(now.year, now.month, now.day);
     final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
@@ -362,16 +443,19 @@ class AskAiQueryEngine {
       startDate = todayStart;
       endDate = todayEnd;
       matchedDatePhrase = 'today';
+      hasExplicitTimeframe = true;
     } else if (lower.contains('yesterday')) {
       final y = todayStart.subtract(const Duration(days: 1));
       startDate = y;
       endDate = DateTime(y.year, y.month, y.day, 23, 59, 59);
       matchedDatePhrase = 'yesterday';
+      hasExplicitTimeframe = true;
     } else if (lower.contains('this week')) {
       final monday = todayStart.subtract(Duration(days: now.weekday - 1));
       startDate = monday;
       endDate = todayEnd;
       matchedDatePhrase = 'this week';
+      hasExplicitTimeframe = true;
     } else if (lower.contains('last week')) {
       final thisMonday = todayStart.subtract(Duration(days: now.weekday - 1));
       final lastMonday = thisMonday.subtract(const Duration(days: 7));
@@ -379,10 +463,12 @@ class AskAiQueryEngine {
       startDate = lastMonday;
       endDate = lastSunday;
       matchedDatePhrase = 'last week';
+      hasExplicitTimeframe = true;
     } else if (lower.contains('this month')) {
       startDate = DateTime(now.year, now.month, 1);
       endDate = todayEnd;
       matchedDatePhrase = 'this month';
+      hasExplicitTimeframe = true;
     } else if (lower.contains('last month')) {
       final firstOfThisMonth = DateTime(now.year, now.month, 1);
       final lastOfPrevMonth =
@@ -390,14 +476,23 @@ class AskAiQueryEngine {
       startDate = DateTime(lastOfPrevMonth.year, lastOfPrevMonth.month, 1);
       endDate = lastOfPrevMonth;
       matchedDatePhrase = 'last month';
+      hasExplicitTimeframe = true;
     } else if (lower.contains('this year')) {
       startDate = DateTime(now.year, 1, 1);
       endDate = todayEnd;
       matchedDatePhrase = 'this year';
+      hasExplicitTimeframe = true;
     } else if (lower.contains('last year')) {
       startDate = DateTime(now.year - 1, 1, 1);
       endDate = DateTime(now.year - 1, 12, 31, 23, 59, 59);
       matchedDatePhrase = 'last year';
+      hasExplicitTimeframe = true;
+    } else if (lower.contains('all time')) {
+      matchedDatePhrase = 'all time';
+      hasExplicitTimeframe = true;
+    } else if (RegExp(r'\bever\b').hasMatch(lower)) {
+      matchedDatePhrase = 'ever';
+      hasExplicitTimeframe = true;
     } else {
       final lastNDaysMatch = RegExp(r'last\s+(\d+)\s+days?').firstMatch(lower);
       if (lastNDaysMatch != null) {
@@ -406,14 +501,36 @@ class AskAiQueryEngine {
           startDate = todayStart.subtract(Duration(days: days - 1));
           endDate = todayEnd;
           matchedDatePhrase = lastNDaysMatch.group(0);
+          hasExplicitTimeframe = true;
+        }
+      } else {
+        final monthMatch = RegExp(
+          r'\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+(\d{4}))?\b',
+        ).firstMatch(lower);
+        if (monthMatch != null) {
+          final monthNum = _monthNameToNumber(monthMatch.group(1)!);
+          if (monthNum != null) {
+            final explicitYear = monthMatch.group(2) != null
+                ? int.tryParse(monthMatch.group(2)!)
+                : null;
+            final year = explicitYear ??
+                (monthNum > now.month ? now.year - 1 : now.year);
+            startDate = DateTime(year, monthNum, 1);
+            endDate = DateTime(year, monthNum + 1, 0, 23, 59, 59);
+            matchedDatePhrase = monthMatch.group(0);
+            hasExplicitTimeframe = true;
+          }
         }
       }
     }
 
-    // Check if remaining words are just filler (no category/merchant keyword)
+    // Check if remaining words are just filler (or exact category/wallet match)
     String remaining = lower;
     if (matchedDatePhrase != null) {
-      remaining = remaining.replaceAll(matchedDatePhrase, ' ');
+      remaining = remaining.replaceAll(
+        RegExp(r'\b' + RegExp.escape(matchedDatePhrase) + r'\b'),
+        ' ',
+      );
     }
     const fillerWords = {
       'how',
@@ -438,6 +555,10 @@ class AskAiQueryEngine {
       'for',
       'to',
       'of',
+      'from',
+      'with',
+      'using',
+      'via',
       'total',
       'all',
       'show',
@@ -445,6 +566,9 @@ class AskAiQueryEngine {
       'what',
       'whats',
       'what\'s',
+      'where',
+      'go',
+      'money',
       'transactions',
       'transaction',
       'biggest',
@@ -460,6 +584,12 @@ class AskAiQueryEngine {
       'mean',
       'count',
       'number',
+      'top',
+      'categories',
+      'category',
+      'breakdown',
+      'by',
+      'ever',
       ...expenseWords,
       ...incomeWords,
     };
@@ -469,21 +599,34 @@ class AskAiQueryEngine {
         .where((t) => t.isNotEmpty && !fillerWords.contains(t))
         .toList();
 
-    // If there is a single residual token and it matches an exact category name, resolve it locally too!
+    // If remaining tokens match an exact category or wallet name, resolve it locally
     String? matchedCategoryName;
-    if (residualTokens.length == 1) {
-      final token = residualTokens.first;
+    String? matchedWalletName;
+    if (residualTokens.isNotEmpty) {
+      final residualPhrase = residualTokens.join(' ');
       final exactCat = allCategories
-          .where((c) => c.name.toLowerCase() == token)
+          .where((c) => c.name.trim().toLowerCase() == residualPhrase)
           .firstOrNull;
       if (exactCat != null) {
         matchedCategoryName = exactCat.name;
         residualTokens.clear();
+      } else {
+        final exactWallet = wallets
+            .where((w) => w.name.trim().toLowerCase() == residualPhrase)
+            .firstOrNull;
+        if (exactWallet != null) {
+          matchedWalletName = exactWallet.name;
+          residualTokens.clear();
+        }
       }
     }
 
-    final bool isComplete =
-        residualTokens.isEmpty && (startDate != null || isIncome != null);
+    final bool isComplete = residualTokens.isEmpty &&
+        (hasExplicitTimeframe ||
+            isIncome != null ||
+            aggregation == AiAggregationType.topCategories ||
+            matchedCategoryName != null ||
+            matchedWalletName != null);
 
     return _LocalParseResult(
       isComplete: isComplete,
@@ -491,11 +634,29 @@ class AskAiQueryEngine {
         startDate: startDate,
         endDate: endDate,
         categoryName: matchedCategoryName,
+        walletName: matchedWalletName,
         isIncome: isIncome,
         aggregation: aggregation,
         sortBy: sortBy,
       ),
     );
+  }
+
+  int? _monthNameToNumber(String raw) {
+    final lower = raw.toLowerCase();
+    if (lower.startsWith('jan')) return 1;
+    if (lower.startsWith('feb')) return 2;
+    if (lower.startsWith('mar')) return 3;
+    if (lower.startsWith('apr')) return 4;
+    if (lower == 'may') return 5;
+    if (lower.startsWith('jun')) return 6;
+    if (lower.startsWith('jul')) return 7;
+    if (lower.startsWith('aug')) return 8;
+    if (lower.startsWith('sep')) return 9;
+    if (lower.startsWith('oct')) return 10;
+    if (lower.startsWith('nov')) return 11;
+    if (lower.startsWith('dec')) return 12;
+    return null;
   }
 
   AiQueryParsedFilter _mergeFilters(
@@ -507,8 +668,11 @@ class AskAiQueryEngine {
       startDate: aiFilter.startDate ?? localFilter.startDate,
       endDate: aiFilter.endDate ?? localFilter.endDate,
       categoryName: aiFilter.categoryName ?? localFilter.categoryName,
+      walletName: aiFilter.walletName ?? localFilter.walletName,
       searchQuery: aiFilter.searchQuery,
       isIncome: aiFilter.isIncome ?? localFilter.isIncome,
+      minAmount: aiFilter.minAmount ?? localFilter.minAmount,
+      maxAmount: aiFilter.maxAmount ?? localFilter.maxAmount,
       aggregation: aiFilter.aggregation != AiAggregationType.sum
           ? aiFilter.aggregation
           : localFilter.aggregation,
@@ -526,24 +690,47 @@ class AskAiQueryEngine {
     }
   }
 
+  Future<List<TransactionWallet>> _loadAllWallets() async {
+    try {
+      return await database.getAllWallets();
+    } catch (_) {
+      return [];
+    }
+  }
+
   Future<AiQueryParsedFilter> _extractQueryIntent({
     required String query,
     required DateTime now,
     required List<String> categoryNames,
+    required List<String> walletNames,
   }) async {
+    final walletsLine = walletNames.isNotEmpty
+        ? "User accounts/wallets: ${jsonEncode(walletNames)}\n"
+        : "";
+
     final systemPrompt = """
 You are a financial query planner for the Xpenzi expense tracker.
 Current local time: "${now.toIso8601String()}" (Year: ${now.year}, Month: ${now.month}, Day: ${now.day}).
 User categories: ${jsonEncode(categoryNames)}
+${walletsLine}Rules:
+- Use exact calendar boundaries in local time: start of month is YYYY-MM-01T00:00:00; end of a past month is last day at 23:59:59; weeks run Monday 00:00:00 to Sunday 23:59:59.
+- Convert the question into a single JSON object with keys:
+  "startDate": ISO-8601 string (inclusive) or null for all-time.
+  "endDate": ISO-8601 string (inclusive) or null for all-time.
+  "category": Exact category name from User categories if matched, else null.
+  "wallet": Exact wallet name from User accounts/wallets if matched, else null.
+  "searchQuery": Specific merchant/title keyword (e.g. "Starbucks", "Uber") if applicable, else null. Never put generic words like "spent", "money", "transactions", "over", "under".
+  "isIncome": true for income/earnings/salary, false for spending/expenses, null for both.
+  "minAmount": Positive number if user specifies minimum/over/above/more than an amount, else null.
+  "maxAmount": Positive number if user specifies maximum/under/below/less than an amount, else null.
+  "aggregation": One of "sum", "max", "min", "avg", "count", "top_categories".
+  "sortBy": One of "date_desc", "amount_desc", "amount_asc".
 
-Convert the user's question into a structured JSON query plan:
-- "startDate": ISO-8601 string (inclusive start) or null for all-time.
-- "endDate": ISO-8601 string (inclusive end) or null for all-time.
-- "category": Exact category name from User categories if applicable, else null.
-- "searchQuery": Specific merchant/title keyword (e.g. "Starbucks", "Uber") if applicable, else null. Do NOT put generic words like "spent", "money", "transactions" here.
-- "isIncome": true for income/earnings/salary, false for spending/expenses, null for both.
-- "aggregation": One of "sum", "max", "min", "avg", "count".
-- "sortBy": One of "date_desc", "amount_desc", "amount_asc".
+Examples:
+Q: "Expenses over 500 on ICICI last month"
+A: {"startDate":"2026-10-01T00:00:00","endDate":"2026-10-31T23:59:59","category":null,"wallet":"ICICI","searchQuery":null,"isIncome":false,"minAmount":500,"maxAmount":null,"aggregation":"sum","sortBy":"amount_desc"}
+Q: "Where did my money go this month?"
+A: {"startDate":"2026-11-01T00:00:00","endDate":"2026-11-21T23:59:59","category":null,"wallet":null,"searchQuery":null,"isIncome":false,"minAmount":null,"maxAmount":null,"aggregation":"top_categories","sortBy":"amount_desc"}
 
 Return ONLY valid JSON with no extra text.
 """;
@@ -572,19 +759,33 @@ Return ONLY valid JSON with no extra text.
     return const AiQueryParsedFilter();
   }
 
-  String? _resolveCategoryPk({
+  TransactionCategory? _resolveCategory({
     required String? categoryName,
     required List<TransactionCategory> allCategories,
   }) {
     if (categoryName == null) return null;
     final target = categoryName.trim().toLowerCase();
-    final cat = allCategories
-            .where((c) => c.name.toLowerCase() == target)
+    return allCategories
+            .where((c) => c.name.trim().toLowerCase() == target)
             .firstOrNull ??
         allCategories
-            .where((c) => c.name.toLowerCase().contains(target))
+            .where((c) => c.name.trim().toLowerCase().contains(target))
             .firstOrNull;
-    return cat?.categoryPk;
+  }
+
+  String? _resolveWalletPk({
+    required String? walletName,
+    required List<TransactionWallet> wallets,
+  }) {
+    if (walletName == null) return null;
+    final target = walletName.trim().toLowerCase();
+    final wallet = wallets
+            .where((w) => w.name.trim().toLowerCase() == target)
+            .firstOrNull ??
+        wallets
+            .where((w) => w.name.trim().toLowerCase().contains(target))
+            .firstOrNull;
+    return wallet?.walletPk;
   }
 
   DateTimeRange? _resolveDateRange({
@@ -602,13 +803,14 @@ Return ONLY valid JSON with no extra text.
   }
 
   Future<List<TransactionWithCategory>> _fetchMatchingTransactions(
-    SearchFilters searchFilters,
-  ) async {
+    SearchFilters searchFilters, {
+    bool includeBalanceCorrections = false,
+  }) async {
     try {
       return await database
           .getAllTransactionsWithCategoryWalletBudgetObjectiveSubCategory(
         (tbl) {
-          return database.onlyShowIfFollowsSearchFilters(
+          Expression<bool> base = database.onlyShowIfFollowsSearchFilters(
             tbl,
             searchFilters,
             joinedWithSubcategoriesTable: null,
@@ -617,6 +819,11 @@ Return ONLY valid JSON with no extra text.
             joinedWithObjectives: false,
             joinedWithObjectiveLoans: null,
           );
+          base = base & tbl.paid.equals(true);
+          if (!includeBalanceCorrections) {
+            base = base & tbl.categoryFk.equals("0").not();
+          }
+          return base;
         },
       );
     } catch (e) {
@@ -625,18 +832,26 @@ Return ONLY valid JSON with no extra text.
     }
   }
 
+  String _formatMoney(AllWallets? allWallets, double amount) {
+    return allWallets != null
+        ? convertToMoney(allWallets, amount)
+        : amount.toStringAsFixed(2);
+  }
+
   String _formatLocalAnswer({
     required AiQueryParsedFilter parsedFilter,
     required String formattedAmount,
     required List<TransactionWithCategory> transactions,
     required DateTimeRange? dateRange,
+    required AllWallets? allWallets,
+    required double Function(Transaction) normalizedAmount,
   }) {
     final count = transactions.length;
+    final scope = _formatScopeSuffix(parsedFilter, dateRange, allWallets);
     if (count == 0) {
-      return "No matching transactions found${_formatScopeSuffix(parsedFilter, dateRange)}.";
+      return "No matching transactions found$scope.";
     }
 
-    final scope = _formatScopeSuffix(parsedFilter, dateRange);
     final txWord = count == 1 ? "transaction" : "transactions";
 
     switch (parsedFilter.aggregation) {
@@ -653,25 +868,78 @@ Return ONLY valid JSON with no extra text.
             : bottom.category.name;
         return "Your smallest ${parsedFilter.isIncome == true ? 'income' : 'expense'}$scope was $title for $formattedAmount.";
       case AiAggregationType.avg:
-        return "Your average ${parsedFilter.isIncome == true ? 'income' : 'spending'}$scope is $formattedAmount across $count $txWord.";
+        final label = parsedFilter.isIncome == true
+            ? 'income'
+            : parsedFilter.isIncome == false
+                ? 'spending'
+                : 'transaction amount';
+        return "Your average $label$scope is $formattedAmount across $count $txWord.";
       case AiAggregationType.count:
         return "You had $count matching $txWord$scope totaling $formattedAmount.";
+      case AiAggregationType.topCategories:
+        final Map<String, double> totalsByCategory = {};
+        for (final item in transactions) {
+          final catName = item.subCategory?.name ?? item.category.name;
+          totalsByCategory[catName] =
+              (totalsByCategory[catName] ?? 0.0) +
+                  normalizedAmount(item.transaction);
+        }
+        final sortedEntries = totalsByCategory.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+        final topThree = sortedEntries
+            .take(3)
+            .map((e) => "${e.key} (${_formatMoney(allWallets, e.value)})")
+            .join(", ");
+        final kindLabel =
+            parsedFilter.isIncome == true ? "income sources" : "spending";
+        return "Top $kindLabel$scope: $topThree across $count $txWord.";
       case AiAggregationType.sum:
-        final verb = parsedFilter.isIncome == true ? "earned" : "spent";
-        return "You $verb a total of $formattedAmount across $count $txWord$scope.";
+        if (parsedFilter.isIncome == true) {
+          return "You earned a total of $formattedAmount across $count $txWord$scope.";
+        } else if (parsedFilter.isIncome == false) {
+          return "You spent a total of $formattedAmount across $count $txWord$scope.";
+        } else {
+          double spentTotal = 0.0;
+          double earnedTotal = 0.0;
+          for (final item in transactions) {
+            final amt = normalizedAmount(item.transaction);
+            if (item.transaction.income) {
+              earnedTotal += amt;
+            } else {
+              spentTotal += amt;
+            }
+          }
+          if (spentTotal > 0 && earnedTotal > 0) {
+            return "You had $count $txWord$scope: ${_formatMoney(allWallets, spentTotal)} spent and ${_formatMoney(allWallets, earnedTotal)} earned.";
+          } else if (earnedTotal > 0) {
+            return "You earned a total of ${_formatMoney(allWallets, earnedTotal)} across $count $txWord$scope.";
+          } else {
+            return "You spent a total of ${_formatMoney(allWallets, spentTotal)} across $count $txWord$scope.";
+          }
+        }
     }
   }
 
   String _formatScopeSuffix(
     AiQueryParsedFilter filter,
     DateTimeRange? dateRange,
+    AllWallets? allWallets,
   ) {
     final parts = <String>[];
     if (filter.categoryName != null) {
       parts.add("in ${filter.categoryName}");
     }
+    if (filter.walletName != null) {
+      parts.add("on ${filter.walletName}");
+    }
     if (filter.searchQuery != null) {
       parts.add("for \"${filter.searchQuery}\"");
+    }
+    if (filter.minAmount != null) {
+      parts.add("over ${_formatMoney(allWallets, filter.minAmount!)}");
+    }
+    if (filter.maxAmount != null) {
+      parts.add("under ${_formatMoney(allWallets, filter.maxAmount!)}");
     }
     if (dateRange != null) {
       final fmt = DateFormat('MMM d');

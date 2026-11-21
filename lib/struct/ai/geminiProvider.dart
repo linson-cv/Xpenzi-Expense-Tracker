@@ -514,7 +514,7 @@ Return ONLY raw JSON:
           }
         ],
         "generationConfig": {
-          "temperature": 0.3,
+          "temperature": 0.1,
         }
       };
 
@@ -535,8 +535,27 @@ Return ONLY raw JSON:
 
       if (resp.statusCode == 200) {
         var data = jsonDecode(resp.body);
-        String? content =
-            data["candidates"]?[0]?["content"]?["parts"]?[0]?["text"];
+        final parts = data["candidates"]?[0]?["content"]?["parts"];
+        String? content;
+        if (parts is List) {
+          for (final part in parts) {
+            if (part is Map &&
+                part["thought"] != true &&
+                part["text"] is String &&
+                (part["text"] as String).trim().isNotEmpty) {
+              content = part["text"] as String;
+            }
+          }
+          if (content == null) {
+            for (final part in parts) {
+              if (part is Map &&
+                  part["text"] is String &&
+                  (part["text"] as String).trim().isNotEmpty) {
+                content = part["text"] as String;
+              }
+            }
+          }
+        }
         return content?.trim();
       }
     } catch (e) {
