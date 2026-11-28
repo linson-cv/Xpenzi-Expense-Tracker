@@ -44,6 +44,8 @@ app.*.map.json
 
 # Android Studio will place build artifacts here
 /android/build/
+/android/app/build/
+/android/**/build/
 /android/.gradle/
 **/.gradle/
 /android/app/debug

@@ -189,6 +189,14 @@ class AskAiQueryEngine {
     AiQueryParsedFilter parsedFilter;
     if (localHint.isComplete) {
       parsedFilter = localHint.filter;
+    } else if (!aiManager.isConfigured()) {
+      if (localHint.filter.hasAnyFilter) {
+        parsedFilter = localHint.filter;
+      } else {
+        throw Exception(
+          "This complex question requires an AI provider. Add an API key in AI Settings, or ask by timeframe/category (e.g. \"spent last month\", \"biggest expense this week\", or \"groceries this month\").",
+        );
+      }
     } else {
       // 3. Single LLM call to extract structured query plan
       final aiFilter = await _extractQueryIntent(

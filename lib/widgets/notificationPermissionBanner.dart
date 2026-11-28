@@ -21,13 +21,27 @@ class NotificationPermissionBanner extends StatefulWidget {
 }
 
 class _NotificationPermissionBannerState
-    extends State<NotificationPermissionBanner> {
+    extends State<NotificationPermissionBanner> with WidgetsBindingObserver {
   bool isPermissionGranted = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     checkPermissionStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      checkPermissionStatus();
+    }
   }
 
   Future checkPermissionStatus() async {

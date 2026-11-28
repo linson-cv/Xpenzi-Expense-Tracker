@@ -148,7 +148,7 @@ class ExportCSV extends StatelessWidget {
       csvData.add(output.first.keys.toList()); // Add first row headers
       csvData.addAll(output.map((map) => map.values.toList()));
       // print(csvData);
-      String csv = const ListToCsvConverter().convert(csvData);
+      String csvString = csv.encode(csvData);
 
       String fileName;
       if (dateTimeRange != null) {
@@ -158,7 +158,7 @@ class ExportCSV extends StatelessWidget {
             "xpenzi-${cleanFileNameString(DateTime.now().toString())}.csv";
       }
 
-      await saveCSV(boxContext: boxContext, csv: csv, fileName: fileName);
+      await saveCSV(boxContext: boxContext, csv: csvString, fileName: fileName);
     });
   }
 

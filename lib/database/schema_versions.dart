@@ -5952,6 +5952,358 @@ i1.GeneratedColumn<String> _column_184(String aliasedName) =>
     i1.GeneratedColumn<String>('tag_pk', aliasedName, true,
         type: i1.DriftSqlType.string,
         $customConstraints: 'NULL REFERENCES tags(tag_pk)');
+
+final class Schema49 extends i0.VersionedSchema {
+  Schema49({required super.database}) : super(version: 49);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    wallets,
+    categories,
+    objectives,
+    transactions,
+    budgets,
+    categoryBudgetLimits,
+    associatedTitles,
+    appSettings,
+    scannerTemplates,
+    deleteLogs,
+    tags,
+    transactionToTagLinks,
+    transactionsWalletDateTotals,
+    transactionsDateWalletTotals,
+    transactionsCategoryDate,
+    transactionsSubcategoryDate,
+    transactionsDateTimeModified,
+  ];
+  late final Shape37 wallets = Shape37(
+      source: i0.VersionedTable(
+        entityName: 'wallets',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(wallet_pk)',
+        ],
+        columns: [
+          _column_99,
+          _column_100,
+          _column_101,
+          _column_102,
+          _column_103,
+          _column_185,
+          _column_105,
+          _column_106,
+          _column_107,
+          _column_108,
+          _column_109,
+          _column_110,
+          _column_111,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape38 categories = Shape38(
+      source: i0.VersionedTable(
+        entityName: 'categories',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(category_pk)',
+        ],
+        columns: [
+          _column_112,
+          _column_100,
+          _column_101,
+          _column_102,
+          _column_111,
+          _column_103,
+          _column_185,
+          _column_105,
+          _column_113,
+          _column_114,
+          _column_115,
+          _column_110,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape39 objectives = Shape39(
+      source: i0.VersionedTable(
+        entityName: 'objectives',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(objective_pk)',
+        ],
+        columns: [
+          _column_116,
+          _column_117,
+          _column_100,
+          _column_118,
+          _column_105,
+          _column_101,
+          _column_103,
+          _column_119,
+          _column_185,
+          _column_102,
+          _column_111,
+          _column_113,
+          _column_120,
+          _column_110,
+          _column_121,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape40 transactions = Shape40(
+      source: i0.VersionedTable(
+        entityName: 'transactions',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(transaction_pk)',
+        ],
+        columns: [
+          _column_122,
+          _column_123,
+          _column_100,
+          _column_118,
+          _column_124,
+          _column_125,
+          _column_126,
+          _column_121,
+          _column_103,
+          _column_185,
+          _column_186,
+          _column_113,
+          _column_128,
+          _column_129,
+          _column_119,
+          _column_130,
+          _column_131,
+          _column_132,
+          _column_133,
+          _column_134,
+          _column_114,
+          _column_135,
+          _column_136,
+          _column_137,
+          _column_138,
+          _column_139,
+          _column_140,
+          _column_141,
+          _column_142,
+          _column_143,
+          _column_144,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape41 budgets = Shape41(
+      source: i0.VersionedTable(
+        entityName: 'budgets',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(budget_pk)',
+        ],
+        columns: [
+          _column_145,
+          _column_100,
+          _column_118,
+          _column_101,
+          _column_146,
+          _column_147,
+          _column_148,
+          _column_149,
+          _column_150,
+          _column_113,
+          _column_110,
+          _column_151,
+          _column_152,
+          _column_129,
+          _column_103,
+          _column_185,
+          _column_153,
+          _column_105,
+          _column_121,
+          _column_154,
+          _column_155,
+          _column_137,
+          _column_156,
+          _column_140,
+          _column_157,
+          _column_158,
+          _column_159,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape42 categoryBudgetLimits = Shape42(
+      source: i0.VersionedTable(
+        entityName: 'category_budget_limits',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(category_limit_pk)',
+        ],
+        columns: [
+          _column_160,
+          _column_125,
+          _column_161,
+          _column_118,
+          _column_185,
+          _column_121,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape43 associatedTitles = Shape43(
+      source: i0.VersionedTable(
+        entityName: 'associated_titles',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(associated_title_pk)',
+        ],
+        columns: [
+          _column_162,
+          _column_125,
+          _column_163,
+          _column_103,
+          _column_185,
+          _column_105,
+          _column_164,
+          _column_110,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape44 appSettings = Shape44(
+      source: i0.VersionedTable(
+        entityName: 'app_settings',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [],
+        columns: [
+          _column_165,
+          _column_166,
+          _column_167,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape45 scannerTemplates = Shape45(
+      source: i0.VersionedTable(
+        entityName: 'scanner_templates',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(scanner_template_pk)',
+        ],
+        columns: [
+          _column_168,
+          _column_103,
+          _column_185,
+          _column_169,
+          _column_170,
+          _column_171,
+          _column_172,
+          _column_173,
+          _column_174,
+          _column_175,
+          _column_121,
+          _column_176,
+          _column_177,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape46 deleteLogs = Shape46(
+      source: i0.VersionedTable(
+        entityName: 'delete_logs',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(delete_log_pk)',
+        ],
+        columns: [
+          _column_178,
+          _column_179,
+          _column_180,
+          _column_187,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape47 tags = Shape47(
+      source: i0.VersionedTable(
+        entityName: 'tags',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(tag_pk)',
+        ],
+        columns: [
+          _column_182,
+          _column_100,
+          _column_101,
+          _column_102,
+          _column_111,
+          _column_103,
+          _column_185,
+          _column_105,
+          _column_110,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape48 transactionToTagLinks = Shape48(
+      source: i0.VersionedTable(
+        entityName: 'transaction_to_tag_links',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(transaction_pk, tag_pk)',
+        ],
+        columns: [
+          _column_183,
+          _column_184,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  final i1.Index transactionsWalletDateTotals = i1.Index(
+      'transactions_wallet_date_totals',
+      'CREATE INDEX transactions_wallet_date_totals ON transactions (wallet_fk, date_created, paid, amount, category_fk, sub_category_fk, income, type, skip_paid, objective_fk, objective_loan_fk, shared_reference_budget_pk, transaction_pk)');
+  final i1.Index transactionsDateWalletTotals = i1.Index(
+      'transactions_date_wallet_totals',
+      'CREATE INDEX transactions_date_wallet_totals ON transactions (date_created, wallet_fk, paid, amount, category_fk, sub_category_fk, income, type, skip_paid, objective_fk, objective_loan_fk, shared_reference_budget_pk, transaction_pk)');
+  final i1.Index transactionsCategoryDate = i1.Index(
+      'transactions_category_date',
+      'CREATE INDEX transactions_category_date ON transactions (category_fk, date_created)');
+  final i1.Index transactionsSubcategoryDate = i1.Index(
+      'transactions_subcategory_date',
+      'CREATE INDEX transactions_subcategory_date ON transactions (sub_category_fk, date_created)');
+  final i1.Index transactionsDateTimeModified = i1.Index(
+      'transactions_date_time_modified',
+      'CREATE INDEX transactions_date_time_modified ON transactions (date_time_modified)');
+}
+
+i1.GeneratedColumn<int> _column_185(String aliasedName) =>
+    i1.GeneratedColumn<int>('date_time_modified', aliasedName, true,
+        type: i1.DriftSqlType.int,
+        $customConstraints: 'NULL DEFAULT 1795869303',
+        defaultValue: const i1.CustomExpression('1795869303'));
+i1.GeneratedColumn<int> _column_186(String aliasedName) =>
+    i1.GeneratedColumn<int>('original_date_due', aliasedName, true,
+        type: i1.DriftSqlType.int,
+        $customConstraints: 'NULL DEFAULT 1795869303',
+        defaultValue: const i1.CustomExpression('1795869303'));
+i1.GeneratedColumn<int> _column_187(String aliasedName) =>
+    i1.GeneratedColumn<int>('date_time_modified', aliasedName, false,
+        type: i1.DriftSqlType.int,
+        $customConstraints: 'NOT NULL DEFAULT 1795869303',
+        defaultValue: const i1.CustomExpression('1795869303'));
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema34 schema) from33To34,
   required Future<void> Function(i1.Migrator m, Schema35 schema) from34To35,
@@ -5967,6 +6319,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema45 schema) from44To45,
   required Future<void> Function(i1.Migrator m, Schema46 schema) from45To46,
   required Future<void> Function(i1.Migrator m, Schema48 schema) from46To48,
+  required Future<void> Function(i1.Migrator m, Schema49 schema) from48To49,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -6040,6 +6393,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from46To48(migrator, schema);
         return 48;
+      case 48:
+        final schema = Schema49(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from48To49(migrator, schema);
+        return 49;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -6061,6 +6419,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema45 schema) from44To45,
   required Future<void> Function(i1.Migrator m, Schema46 schema) from45To46,
   required Future<void> Function(i1.Migrator m, Schema48 schema) from46To48,
+  required Future<void> Function(i1.Migrator m, Schema49 schema) from48To49,
 }) =>
     i0.VersionedSchema.stepByStepHelper(
         step: migrationSteps(
@@ -6078,4 +6437,5 @@ i1.OnUpgrade stepByStep({
       from44To45: from44To45,
       from45To46: from45To46,
       from46To48: from46To48,
+      from48To49: from48To49,
     ));

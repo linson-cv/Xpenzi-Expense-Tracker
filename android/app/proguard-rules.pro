@@ -1,20 +1,13 @@
-# Flutter embedding
--keep class io.flutter.app.** { *; }
--keep class io.flutter.plugin.** { *; }
--keep class io.flutter.util.** { *; }
--keep class io.flutter.view.** { *; }
--keep class io.flutter.** { *; }
--keep class io.flutter.plugins.** { *; }
-
-# App widgets & main activity
--keep class com.navlinlabs.xpenzi.** { *; }
-
-# Google Play Core / In-App Review
--keep class com.google.android.play.core.** { *; }
+# Optional Flutter deferred components
 -dontwarn com.google.android.play.core.**
 
-# Gson / reflection used by flutter_local_notifications & plugins
+# Keep Android AppWidget providers & MainActivity referenced by AndroidManifest.xml
+-keep class com.navlinlabs.xpenzi.MainActivity { *; }
+-keep class com.navlinlabs.xpenzi.PlusWidgetProvider { *; }
+-keep class com.navlinlabs.xpenzi.TransferWidgetProvider { *; }
+-keep class com.navlinlabs.xpenzi.XpenziNotificationListenerService { *; }
+
+# Gson @SerializedName fields
 -keepclassmembers class * {
     @com.google.gson.annotations.SerializedName <fields>;
 }
--keep class com.dexterous.** { *; }

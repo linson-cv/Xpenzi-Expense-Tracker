@@ -77,6 +77,8 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
 
   @override
   void dispose() {
+    _debouncer.dispose();
+    _animationControllerSearch.dispose();
     searchInputController.dispose();
     super.dispose();
   }
@@ -102,6 +104,29 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
       ),
     );
     Future.delayed(const Duration(milliseconds: 250), () {
+      updateSettings(
+        "searchTransactionsSetFiltersString",
+        searchFilters.getFilterString(),
+        updateGlobalState: false,
+      );
+      setState(() {});
+    });
+  }
+
+  Future<void> selectSort(BuildContext context) async {
+    await openBottomSheet(
+      context,
+      PopupFramework(
+        title: "sort".tr(),
+        hasPadding: false,
+        child: TransactionSortSelection(
+          setSearchFilters: setSearchFilters,
+          searchFilters: searchFilters,
+        ),
+      ),
+    );
+    Future.delayed(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
       updateSettings(
         "searchTransactionsSetFiltersString",
         searchFilters.getFilterString(),
@@ -167,16 +192,8 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        if ((globalSelectedID.value["TransactionsSearch"] ?? []).isNotEmpty) {
-          globalSelectedID.value["TransactionsSearch"] = [];
-          globalSelectedID.notifyListeners();
-          return false;
-        } else {
-          return true;
-        }
-      },
+    return ValueListenableBuilder(
+      valueListenable: globalSelectedID,
       child: PageFramework(
         scrollToTopButton: true,
         scrollToBottomButton: true,
@@ -206,113 +223,203 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
                     child: child,
                   );
                 },
-                child: Row(
-                  children: [
-                    const SizedBox(width: 20),
-                    Expanded(
-                      child: TextInput(
-                        controller: searchInputController,
-                        autoFocus: true,
-                        labelText: "search-placeholder".tr(),
-                        icon: (searchFilters.searchQuery != null &&
-                                searchFilters.searchQuery!.trim().isNotEmpty)
-                            ? (appStateSettings["outlinedIcons"]
-                                ? Icons.close_outlined
-                                : Icons.close_rounded)
-                            : (appStateSettings["outlinedIcons"]
-                                ? Icons.search_outlined
-                                : Icons.search_rounded),
-                        iconOnTap: (searchFilters.searchQuery != null &&
-                                searchFilters.searchQuery!.trim().isNotEmpty)
-                            ? () {
-                                searchInputController.clear();
-                                setState(() {
-                                  searchFilters.searchQuery = "";
-                                });
-                              }
-                            : null,
-                        onSubmitted: (value) {
-                          setState(() {
-                            searchFilters.searchQuery = value;
-                          });
-                        },
-                        onChanged: (value) {
-                          _debouncer.run(() {
-                            if (searchFilters.searchQuery != value) {
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final bool hasQuery = searchFilters.searchQuery != null &&
+                        searchFilters.searchQuery!.trim().isNotEmpty;
+                    final bool hasDateFilter =
+                        searchFilters.dateTimeRange != null;
+                    final bool hasCustomFilters = !searchFilters.isClear(
+                      ignoreDateTimeRange: true,
+                      ignoreSearchQuery: true,
+                    );
+                    final bool hasCustomSort = searchFilters.sortOption !=
+                            TransactionSortOption.dateCreated ||
+                        searchFilters.sortAscending != false;
+
+                    final Widget textInput = TextInput(
+                      controller: searchInputController,
+                      autoFocus: true,
+                      labelText: "search-placeholder".tr(),
+                      icon: hasQuery
+                          ? (appStateSettings["outlinedIcons"]
+                              ? Icons.close_outlined
+                              : Icons.close_rounded)
+                          : (appStateSettings["outlinedIcons"]
+                              ? Icons.search_outlined
+                              : Icons.search_rounded),
+                      iconOnTap: hasQuery
+                          ? () {
+                              searchInputController.clear();
                               setState(() {
-                                searchFilters.searchQuery = value;
+                                searchFilters.searchQuery = "";
                               });
                             }
-                          });
-                        },
-                        padding: const EdgeInsetsDirectional.all(0),
-                      ),
-                    ),
-                    const SizedBox(width: 7),
-                    Builder(builder: (context) {
-                      // Wrap in a builder to prevent entire page from reloading with popup
-                      return AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 500),
-                        child: ButtonIcon(
-                          key: ValueKey(
-                            (searchFilters.dateTimeRange == null).toString(),
-                          ),
-                          color: searchFilters.dateTimeRange == null
-                              ? null
-                              : Theme.of(context).colorScheme.tertiaryContainer,
-                          iconColor: searchFilters.dateTimeRange == null
-                              ? null
-                              : Theme.of(context)
-                                  .colorScheme
-                                  .onTertiaryContainer,
-                          onTap: () {
-                            selectDateRange(context);
-                          },
-                          icon: appStateSettings["outlinedIcons"]
-                              ? Icons.calendar_month_outlined
-                              : Icons.calendar_month_rounded,
-                        ),
-                      );
-                    }),
-                    const SizedBox(width: 7),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 500),
-                      child: ButtonIcon(
-                        key: ValueKey(
-                          searchFilters.isClear(
-                            ignoreDateTimeRange: true,
-                            ignoreSearchQuery: true,
-                          ),
-                        ),
-                        color: searchFilters.isClear(
-                          ignoreDateTimeRange: true,
-                          ignoreSearchQuery: true,
-                        )
-                            ? null
-                            : Theme.of(context).colorScheme.tertiaryContainer,
-                        iconColor: searchFilters.isClear(
-                          ignoreDateTimeRange: true,
-                          ignoreSearchQuery: true,
-                        )
-                            ? null
-                            : Theme.of(context).colorScheme.onTertiaryContainer,
-                        onTap: () {
-                          selectFilters(context);
-                        },
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.filter_alt_outlined
-                            : Icons.filter_alt_rounded,
-                      ),
-                    ),
-                    const SizedBox(width: 7),
-                    ButtonIcon(
+                          : null,
+                      onSubmitted: (value) {
+                        setState(() {
+                          searchFilters.searchQuery = value;
+                        });
+                      },
+                      onChanged: (value) {
+                        _debouncer.run(() {
+                          if (!mounted) return;
+                          if (searchFilters.searchQuery != value) {
+                            setState(() {
+                              searchFilters.searchQuery = value;
+                            });
+                          }
+                        });
+                      },
+                      padding: const EdgeInsetsDirectional.all(0),
+                    );
+
+                    final Widget aiButton = ButtonIcon(
                       onTap: () {
                         openAskAiBottomSheet(context);
                       },
                       icon: Icons.auto_awesome_rounded,
-                    ),
-                    const SizedBox(width: 15),
-                  ],
+                    );
+
+                    final IconData dateIcon = appStateSettings["outlinedIcons"]
+                        ? Icons.calendar_month_outlined
+                        : Icons.calendar_month_rounded;
+                    final IconData filterIcon =
+                        appStateSettings["outlinedIcons"]
+                            ? Icons.filter_alt_outlined
+                            : Icons.filter_alt_rounded;
+                    final IconData sortIcon = appStateSettings["outlinedIcons"]
+                        ? Icons.sort_outlined
+                        : Icons.sort_rounded;
+
+                    if (constraints.maxWidth >= 460) {
+                      return Row(
+                        children: [
+                          const SizedBox(width: 20),
+                          Expanded(child: textInput),
+                          const SizedBox(width: 7),
+                          Builder(builder: (context) {
+                            // Wrap in a builder to prevent entire page from reloading with popup
+                            return AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 500),
+                              child: ButtonIcon(
+                                key: ValueKey((!hasDateFilter).toString()),
+                                color: !hasDateFilter
+                                    ? null
+                                    : Theme.of(context)
+                                        .colorScheme
+                                        .tertiaryContainer,
+                                iconColor: !hasDateFilter
+                                    ? null
+                                    : Theme.of(context)
+                                        .colorScheme
+                                        .onTertiaryContainer,
+                                onTap: () {
+                                  selectDateRange(context);
+                                },
+                                icon: dateIcon,
+                              ),
+                            );
+                          }),
+                          const SizedBox(width: 7),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 500),
+                            child: ButtonIcon(
+                              key: ValueKey(!hasCustomFilters),
+                              color: !hasCustomFilters
+                                  ? null
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .tertiaryContainer,
+                              iconColor: !hasCustomFilters
+                                  ? null
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .onTertiaryContainer,
+                              onTap: () {
+                                selectFilters(context);
+                              },
+                              icon: filterIcon,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 500),
+                            child: ButtonIcon(
+                              key: ValueKey(
+                                "${searchFilters.sortOption}_${searchFilters.sortAscending}",
+                              ),
+                              color: !hasCustomSort
+                                  ? null
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .tertiaryContainer,
+                              iconColor: !hasCustomSort
+                                  ? null
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .onTertiaryContainer,
+                              onTap: () {
+                                selectSort(context);
+                              },
+                              icon: sortIcon,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          aiButton,
+                          const SizedBox(width: 15),
+                        ],
+                      );
+                    }
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const SizedBox(width: 16),
+                            Expanded(child: textInput),
+                            const SizedBox(width: 8),
+                            aiButton,
+                            const SizedBox(width: 16),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: 16,
+                          ),
+                          child: Row(
+                            children: [
+                              Builder(builder: (context) {
+                                return _SearchActionPill(
+                                  label: "Date",
+                                  icon: dateIcon,
+                                  isActive: hasDateFilter,
+                                  onTap: () => selectDateRange(context),
+                                );
+                              }),
+                              const SizedBox(width: 8),
+                              _SearchActionPill(
+                                label: "filters".tr().capitalizeFirst,
+                                icon: filterIcon,
+                                isActive: hasCustomFilters,
+                                onTap: () => selectFilters(context),
+                              ),
+                              const SizedBox(width: 8),
+                              _SearchActionPill(
+                                label: "sort".tr().capitalizeFirst,
+                                icon: sortIcon,
+                                isActive: hasCustomSort,
+                                onTap: () => selectSort(context),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -409,6 +516,20 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
           pageID: "TransactionsSearch",
         ),
       ),
+      builder: (context, _, child) {
+        final bool hasSelection =
+            (globalSelectedID.value["TransactionsSearch"] ?? []).isNotEmpty;
+        return PopScope(
+          canPop: !hasSelection,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && hasSelection) {
+              globalSelectedID.value["TransactionsSearch"] = [];
+              globalSelectedID.notifyListeners();
+            }
+          },
+          child: child!,
+        );
+      },
     );
   }
 }
@@ -434,19 +555,25 @@ class AppliedFilterChip extends StatelessWidget {
         onTap: () {
           openFiltersSelection();
         },
-        borderRadius: 8,
-        color: (appStateSettings["materialYou"]
-            ? Theme.of(context).colorScheme.secondaryContainer.withValues(alpha: 0.5)
-            : null),
+        borderRadius: 20,
+        color: appStateSettings["materialYou"]
+            ? Theme.of(context)
+                .colorScheme
+                .secondaryContainer
+                .withValues(alpha: 0.55)
+            : Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest
+                .withValues(alpha: 0.65),
         child: Container(
-          padding:
-              const EdgeInsetsDirectional.only(start: 14, end: 14, top: 7, bottom: 7),
+          padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 13, vertical: 6.5),
           decoration: BoxDecoration(
-            borderRadius: BorderRadiusDirectional.circular(8),
+            borderRadius: BorderRadiusDirectional.circular(20),
             border: Border.all(
               color: customBorderColor == null
                   ? Theme.of(context).colorScheme.secondaryContainer
-                  : customBorderColor!.withValues(alpha: 0.4),
+                  : customBorderColor!.withValues(alpha: 0.45),
             ),
           ),
           child: Row(
@@ -455,23 +582,79 @@ class AppliedFilterChip extends StatelessWidget {
                   ? const SizedBox.shrink()
                   : Padding(
                       padding: const EdgeInsetsDirectional.only(end: 5),
-                      child: Icon(icon, size: 23),
+                      child: Icon(icon, size: 18),
                     ),
               TextFont(
                 text: label,
-                fontSize: 14,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
               ),
-              // Padding(
-              //   padding: EdgeInsetsDirectional.only(start: 4.5),
-              //   child: Opacity(
-              //     opacity: 0.6,
-              //     child: Icon(
-              //       Icons.close,
-              //       size: 14,
-              //     ),
-              //   ),
-              // ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchActionPill extends StatelessWidget {
+  const _SearchActionPill({
+    required this.label,
+    required this.icon,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final Color bgColor = isActive
+        ? colorScheme.tertiaryContainer
+        : (appStateSettings["materialYou"]
+            ? colorScheme.secondaryContainer.withValues(alpha: 0.55)
+            : colorScheme.surfaceContainerHighest.withValues(alpha: 0.65));
+    final Color fgColor =
+        isActive ? colorScheme.onTertiaryContainer : colorScheme.onSurface;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isActive
+              ? colorScheme.tertiary.withValues(alpha: 0.5)
+              : colorScheme.outlineVariant.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 12,
+              vertical: 7,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 17, color: fgColor),
+                const SizedBox(width: 6),
+                TextFont(
+                  text: label,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  textColor: fgColor,
+                ),
+              ],
+            ),
           ),
         ),
       ),

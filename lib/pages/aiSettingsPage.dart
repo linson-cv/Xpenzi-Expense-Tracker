@@ -141,11 +141,11 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                   iconData = Icons.auto_awesome_rounded;
                   break;
                 case AiProviderType.openAi:
-                  subtitle = "GPT-4o & GPT-4o-mini models";
+                  subtitle = "OpenAI GPT models • Live API model list";
                   iconData = Icons.chat_bubble_outline_rounded;
                   break;
                 case AiProviderType.claude:
-                  subtitle = "Claude 3.5 Sonnet & Claude 3.5 Haiku";
+                  subtitle = "Anthropic Claude models • Live API model list";
                   iconData = Icons.psychology_rounded;
                   break;
                 case AiProviderType.custom:
@@ -429,9 +429,9 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                             text: _selectedProviderType == AiProviderType.gemini
                                 ? "Free tier available • Fast • Recommended"
                                 : _selectedProviderType == AiProviderType.openAi
-                                    ? "OpenAI GPT-4o & GPT-4o-mini"
+                                    ? "OpenAI GPT models • Live API model list"
                                     : _selectedProviderType == AiProviderType.claude
-                                        ? "Anthropic Claude 3.5 Sonnet & Haiku"
+                                        ? "Anthropic Claude models • Live API model list"
                                         : "OpenRouter, local Ollama, or custom endpoint",
                             fontSize: 11.5,
                             textColor: getColor(context, "textLight"),

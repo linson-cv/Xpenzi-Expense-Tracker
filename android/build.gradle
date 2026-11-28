@@ -1,12 +1,12 @@
 buildscript {
-    ext.kotlin_version = '2.2.20'
+    ext.kotlin_version = '2.3.20'
     repositories {
         google()
         mavenCentral()
     }
 
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.11.1'
+        classpath 'com.android.tools.build:gradle:9.1.0'
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
         classpath 'com.google.gms:google-services:4.4.2'
     }
@@ -22,12 +22,19 @@ allprojects {
 rootProject.buildDir = '../build'
 subprojects { p ->
     p.buildDir = "${rootProject.buildDir}/${p.name}"
-    p.plugins.withId('com.android.library') {
-        if (p.android.namespace == null) {
-            p.android.namespace = "com.navlinlabs.xpenzi.${p.name.replace('-', '_')}"
+
+    def configureAndroidSubproject = { proj ->
+        if (proj.android.namespace == null) {
+            proj.android.namespace = "com.navlinlabs.xpenzi.${proj.name.replace('-', '_')}"
         }
-        p.afterEvaluate { proj ->
-            def javaVer = proj.android.compileOptions.sourceCompatibility.toString()
+        if (proj.android.compileSdkVersion == null) {
+            def appCompileSdk = proj.rootProject.findProject(':app')?.android?.compileSdkVersion
+            if (appCompileSdk != null) {
+                proj.android.compileSdkVersion appCompileSdk
+            }
+        }
+        def applyKotlinTarget = { evaluatedProj ->
+            def javaVer = evaluatedProj.android.compileOptions.sourceCompatibility.toString()
             def targetVer = '17'
             if (javaVer.contains('1.8') || javaVer.endsWith('8')) {
                 targetVer = '1.8'
@@ -36,31 +43,34 @@ subprojects { p ->
             } else if (javaVer.contains('21')) {
                 targetVer = '21'
             }
-            proj.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach { task ->
-                task.kotlinOptions.jvmTarget = targetVer
+            evaluatedProj.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach { task ->
+                task.compilerOptions.jvmTarget.set(
+                    org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(targetVer)
+                )
+            }
+            evaluatedProj.tasks.withType(JavaCompile).configureEach { task ->
+                task.options.compilerArgs << '-Xlint:-options'
             }
         }
+        if (proj.state.executed) {
+            applyKotlinTarget(proj)
+        } else {
+            proj.afterEvaluate { evaluatedProj -> applyKotlinTarget(evaluatedProj) }
+        }
+    }
+
+    p.plugins.withId('com.android.library') {
+        configureAndroidSubproject(p)
     }
     p.plugins.withId('com.android.application') {
         if (p.android.namespace == null) {
             p.android.namespace = "com.navlinlabs.xpenzi.${p.name.replace('-', '_')}"
         }
-        p.afterEvaluate { proj ->
-            def javaVer = proj.android.compileOptions.sourceCompatibility.toString()
-            def targetVer = '17'
-            if (javaVer.contains('1.8') || javaVer.endsWith('8')) {
-                targetVer = '1.8'
-            } else if (javaVer.contains('11')) {
-                targetVer = '11'
-            } else if (javaVer.contains('21')) {
-                targetVer = '21'
-            }
-            proj.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach { task ->
-                task.kotlinOptions.jvmTarget = targetVer
-            }
-        }
     }
-    p.evaluationDependsOn(':app')
+
+    if (p.path != ':app') {
+        p.evaluationDependsOn(':app')
+    }
 }
 
 tasks.register("clean", Delete) {

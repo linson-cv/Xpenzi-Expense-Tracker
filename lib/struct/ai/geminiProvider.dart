@@ -8,35 +8,13 @@ class GeminiAiProvider extends BaseAiProvider {
   AiProviderType get providerType => AiProviderType.gemini;
 
   @override
-  List<AiModelOption> get availableModels => const [
-        AiModelOption(
-          key: "gemini-3.8-flash",
-          label: "Gemini 3.8 Flash",
-          description: "Recommended: Fast, cost-efficient, and great for daily categorization.",
-          isDefault: true,
-        ),
-        AiModelOption(
-          key: "gemini-4-hydrogen",
-          label: "Gemini 4 Hydrogen",
-          description: "Balanced Gemini 4 model for strong reasoning and speed.",
-        ),
-        AiModelOption(
-          key: "gemini-4-carbon",
-          label: "Gemini 4 Carbon",
-          description: "High-capability Gemini 4 model for complex prompts and receipts.",
-        ),
-        AiModelOption(
-          key: "gemini-4-argon",
-          label: "Gemini 4 Argon",
-          description: "Frontier Gemini 4 reasoning capability.",
-        ),
-      ];
+  List<AiModelOption> get availableModels => const [];
 
   String _resolveModel(String? model) {
     if (model == null ||
         model.trim().isEmpty ||
         model.trim().toLowerCase() == "default") {
-      return "gemini-3.8-flash";
+      return providerType.defaultModel;
     }
     return model.trim();
   }
@@ -352,7 +330,7 @@ Return ONLY raw JSON:
           ],
           "generationConfig": {
             "response_mime_type": "application/json",
-            "temperature": 0.1,
+            "temperature": 0.0,
           }
         }),
       ).timeout(const Duration(seconds: 14));
@@ -419,7 +397,7 @@ Return ONLY raw JSON:
           ],
           "generationConfig": {
             "response_mime_type": "application/json",
-            "temperature": 0.1,
+            "temperature": 0.0,
           }
         }),
       ).timeout(const Duration(seconds: 20));

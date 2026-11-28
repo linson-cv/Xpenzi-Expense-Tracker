@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
@@ -55,17 +54,11 @@ Future<String?> getPhotoAndUpload({required ImageSource source}) async {
 
 Future<String?> getFileAndUpload() async {
   dynamic result = await openLoadingPopupTryCatch(() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles();
-    if (result == null) throw ("no-file-selected".tr());
+    final List<PlatformFile> files = await FilePicker.pickFiles();
+    if (files.isEmpty) throw ("no-file-selected".tr());
 
-    Uint8List fileBytes;
-
-    if (kIsWeb) {
-      fileBytes = result.files.single.bytes!;
-    } else {
-      File file = File(result.files.single.path ?? "");
-      fileBytes = await file.readAsBytes();
-    }
+    final PlatformFile pickedFile = files.single;
+    final Uint8List fileBytes = await pickedFile.readAsBytes();
 
     late Stream<List<int>> mediaStream;
     mediaStream = Stream.value(fileBytes);
@@ -73,7 +66,7 @@ Future<String?> getFileAndUpload() async {
     try {
       return await uploadFileToDrive(
         fileBytes: fileBytes,
-        fileName: result.files.single.name,
+        fileName: pickedFile.name,
         mediaStream: mediaStream,
       );
     } catch (e) {
@@ -83,7 +76,7 @@ Future<String?> getFileAndUpload() async {
       await signInGoogle(drivePermissionsAttachments: true);
       return await uploadFileToDrive(
         fileBytes: fileBytes,
-        fileName: result.files.single.name,
+        fileName: pickedFile.name,
         mediaStream: mediaStream,
       );
     }
@@ -111,7 +104,7 @@ Future<String?> uploadFileToDrive({
     await signInGoogle(drivePermissionsAttachments: true);
   }
 
-  final authHeaders = await googleUser!.authHeaders;
+  final authHeaders = await getGoogleAuthHeaders();
   final authenticateClient = GoogleAuthClient(authHeaders);
   final driveApi = drive.DriveApi(authenticateClient);
 

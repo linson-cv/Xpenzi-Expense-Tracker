@@ -230,6 +230,63 @@ class BottomNavBarState extends State<BottomNavBar> {
       );
     }
 
+    final bool leftHanded = appStateSettings["leftHandedMode"] == true;
+    final List<Widget> androidDestinations = [
+      CustomizableNavigationBarIcon(
+        shortcutAppSettingKey: "customNavBarShortcut0",
+        afterSet: () {
+          onItemTapped(0, allowReApply: true);
+        },
+        navigationBarIconBuilder: (NavBarIconData iconData) {
+          return NavigationDestination(
+            icon: Icon(iconData.iconData, size: iconData.iconSize),
+            label: iconData.label.tr().length > 15 &&
+                    iconData.labelShort != null
+                ? (iconData.labelShort ?? "").tr()
+                : iconData.label.tr(),
+            tooltip: "",
+          );
+        },
+      ),
+      CustomizableNavigationBarIcon(
+        shortcutAppSettingKey: "customNavBarShortcut1",
+        afterSet: () {
+          onItemTapped(1, allowReApply: true);
+        },
+        navigationBarIconBuilder: (NavBarIconData iconData) {
+          return NavigationDestination(
+            icon: Icon(iconData.iconData, size: iconData.iconSize),
+            label: iconData.label.tr().length > 15 &&
+                    iconData.labelShort != null
+                ? (iconData.labelShort ?? "").tr()
+                : iconData.label.tr(),
+            tooltip: "",
+          );
+        },
+      ),
+      CustomizableNavigationBarIcon(
+        shortcutAppSettingKey: "customNavBarShortcut2",
+        afterSet: () {
+          onItemTapped(2, allowReApply: true);
+        },
+        navigationBarIconBuilder: (NavBarIconData iconData) {
+          return NavigationDestination(
+            icon: Icon(iconData.iconData, size: iconData.iconSize),
+            label: iconData.label.tr().length > 15 &&
+                    iconData.labelShort != null
+                ? (iconData.labelShort ?? "").tr()
+                : iconData.label.tr(),
+            tooltip: "",
+          );
+        },
+      ),
+      NavigationDestination(
+        icon: Icon(navBarIconsData["more"]!.iconData),
+        label: navBarIconsData["more"]!.label.tr(),
+        tooltip: "",
+      ),
+    ];
+
     // Android navbar
     return Container(
       decoration: BoxDecoration(
@@ -269,64 +326,13 @@ class BottomNavBarState extends State<BottomNavBar> {
         ),
         child: NavigationBar(
           animationDuration: const Duration(milliseconds: 1000),
-          destinations: [
-            CustomizableNavigationBarIcon(
-              shortcutAppSettingKey: "customNavBarShortcut0",
-              afterSet: () {
-                onItemTapped(0, allowReApply: true);
-              },
-              navigationBarIconBuilder: (NavBarIconData iconData) {
-                return NavigationDestination(
-                  icon: Icon(iconData.iconData, size: iconData.iconSize),
-                  label: iconData.label.tr().length > 15 &&
-                          iconData.labelShort != null
-                      ? (iconData.labelShort ?? "").tr()
-                      : iconData.label.tr(),
-                  tooltip: "",
-                );
-              },
-            ),
-            CustomizableNavigationBarIcon(
-              shortcutAppSettingKey: "customNavBarShortcut1",
-              afterSet: () {
-                onItemTapped(1, allowReApply: true);
-              },
-              navigationBarIconBuilder: (NavBarIconData iconData) {
-                return NavigationDestination(
-                  icon: Icon(iconData.iconData, size: iconData.iconSize),
-                  label: iconData.label.tr().length > 15 &&
-                          iconData.labelShort != null
-                      ? (iconData.labelShort ?? "").tr()
-                      : iconData.label.tr(),
-                  tooltip: "",
-                );
-              },
-            ),
-            CustomizableNavigationBarIcon(
-              shortcutAppSettingKey: "customNavBarShortcut2",
-              afterSet: () {
-                onItemTapped(2, allowReApply: true);
-              },
-              navigationBarIconBuilder: (NavBarIconData iconData) {
-                return NavigationDestination(
-                  icon: Icon(iconData.iconData, size: iconData.iconSize),
-                  label: iconData.label.tr().length > 15 &&
-                          iconData.labelShort != null
-                      ? (iconData.labelShort ?? "").tr()
-                      : iconData.label.tr(),
-                  tooltip: "",
-                );
-              },
-            ),
-            NavigationDestination(
-              icon: Icon(navBarIconsData["more"]!.iconData),
-              label: navBarIconsData["more"]!.label.tr(),
-              tooltip: "",
-            ),
-          ],
-          selectedIndex: navigationBarIndex,
+          destinations: leftHanded
+              ? androidDestinations.reversed.toList()
+              : androidDestinations,
+          selectedIndex:
+              leftHanded ? 3 - navigationBarIndex : navigationBarIndex,
           onDestinationSelected: (value) {
-            onItemTapped(value);
+            onItemTapped(leftHanded ? 3 - value : value);
           },
         ),
       ),

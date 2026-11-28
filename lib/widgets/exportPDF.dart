@@ -11,7 +11,7 @@ import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/widgets/util/showDatePicker.dart';
-import 'package:drift/drift.dart' hide Column, Table;
+import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';

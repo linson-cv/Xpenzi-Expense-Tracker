@@ -26,13 +26,18 @@ Future<DateTime?> showCustomDatePicker(
   String? confirmText,
 }) async {
   minimizeKeyboard(context);
+  final DateTime firstDate = DateTime(DateTime.now().year - 1000);
+  final DateTime lastDate = DateTime(DateTime.now().year + 1000);
+  final DateTime clampedInitialDate = initialDate.isBefore(firstDate)
+      ? firstDate
+      : (initialDate.isAfter(lastDate) ? lastDate : initialDate);
   return await showDatePicker(
     context: context,
     useRootNavigator: false,
-    initialDate: initialDate,
+    initialDate: clampedInitialDate,
     initialEntryMode: initialEntryMode,
-    firstDate: DateTime(DateTime.now().year - 1000),
-    lastDate: DateTime(DateTime.now().year + 1000),
+    firstDate: firstDate,
+    lastDate: lastDate,
     helpText: helpText,
     cancelText: cancelText,
     confirmText: confirmText,

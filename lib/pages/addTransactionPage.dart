@@ -7,6 +7,7 @@ import 'package:budget/pages/addObjectivePage.dart';
 import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
+import 'package:budget/pages/initialInputPromptsPage.dart';
 import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/sharedBudgetSettings.dart';
@@ -783,33 +784,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         }
         await premiumPopupAddTransaction(context);
         if (widget.startInitialAddTransactionSequence == false) return;
-        if (appStateSettings["askForTransactionTitle"]) {
-          openBottomSheet(
-            context,
-            // Only allow full snap when entering a title
-            popupWithKeyboard: true,
-            SelectTitle(
-              selectedTitle: selectedTitle,
-              setSelectedNote: setSelectedNoteController,
-              setSelectedTitle: setSelectedTitleController,
-              setSelectedCategory: setSelectedCategory,
-              setSelectedSubCategory: setSelectedSubCategory,
-              next: () {
-                afterSetTitle();
-              },
-              noteInputController: _noteInputController,
-              setSelectedNoteController: setSelectedNoteController,
-              setSelectedDateTime: (DateTime date) {
-                setState(() {
-                  selectedDate = date;
-                });
-              },
-              selectedDate: widget.selectedDate,
-            ),
-          );
-        } else {
-          afterSetTitle();
-        }
+        await _runInitialPromptsSequence(getActiveInitialInputPrompts());
       });
     }
     if (widget.selectedBudget != null) {
@@ -899,6 +874,159 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         selectedBudgetIsShared =
             getBudget == null ? false : getBudget.sharedKey != null;
       });
+    }
+  }
+
+  Future<void> _runInitialPromptsSequence(List<String> prompts) async {
+    if (prompts.isEmpty || !mounted) return;
+
+    final bool addImmediately =
+        appStateSettings["addTransactionImmediately"] ?? true;
+
+    for (int i = 0; i < prompts.length; i++) {
+      if (!mounted) return;
+      final String step = prompts[i];
+      final bool isLast = i == prompts.length - 1;
+      bool completedStep = false;
+
+      if (step == "title") {
+        await openBottomSheet(
+          context,
+          popupWithKeyboard: true,
+          SelectTitle(
+            selectedTitle: selectedTitle,
+            setSelectedNote: setSelectedNoteController,
+            setSelectedTitle: setSelectedTitleController,
+            setSelectedCategory: setSelectedCategory,
+            setSelectedSubCategory: setSelectedSubCategory,
+            next: () {
+              completedStep = true;
+            },
+            noteInputController: _noteInputController,
+            setSelectedNoteController: setSelectedNoteController,
+            setSelectedDateTime: (DateTime date) {
+              setState(() {
+                selectedDate = date;
+              });
+            },
+            selectedDate: widget.selectedDate,
+          ),
+        );
+        if (!completedStep) return;
+      } else if (step == "category") {
+        MainAndSubcategory mainAndSubcategory = await selectCategorySequence(
+          context,
+          selectedCategory: selectedCategory,
+          setSelectedCategory: (TransactionCategory category) {
+            setSelectedCategory(category,
+                setIncome: initiallySettingSelectedIncome == false);
+          },
+          selectedSubCategory: selectedSubCategory,
+          setSelectedSubCategory: setSelectedSubCategory,
+          setSelectedIncome: (value) {
+            setSelectedIncome(value == true, initiallySetting: value != null);
+          },
+          skipIfSet: true,
+          selectedIncomeInitial: null,
+          extraWidgetAfter: Column(
+            children: [
+              SelectAddedBudget(
+                setSelectedBudget: setSelectedBudgetPk,
+                selectedBudgetPk: selectedBudgetPk,
+                extraHorizontalPadding: 13,
+                wrapped: false,
+              ),
+              SelectObjective(
+                setSelectedObjective: setSelectedObjectivePk,
+                selectedObjectivePk: selectedObjectivePk,
+                extraHorizontalPadding: 13,
+                wrapped: false,
+                objectiveType: ObjectiveType.goal,
+              ),
+            ],
+          ),
+        );
+        if (mainAndSubcategory.main == null ||
+            mainAndSubcategory.ignoredSubcategorySelection) {
+          return;
+        }
+      } else if (step == "amount") {
+        await selectAmountPopup(
+          next: () async {
+            completedStep = true;
+            popRoute(context);
+          },
+          nextLabel: (isLast && addImmediately)
+              ? textAddTransaction
+              : "set-amount".tr(),
+        );
+        if (!completedStep) return;
+      } else if (step == "date") {
+        final DateTime? picked = await showCustomDatePicker(
+          context,
+          selectedDate,
+        );
+        if (picked == null) return;
+        setState(() {
+          selectedDate = DateTime(
+            picked.year,
+            picked.month,
+            picked.day,
+            selectedDate.hour,
+            selectedDate.minute,
+            selectedDate.second,
+          );
+        });
+      } else if (step == "time") {
+        final TimeOfDay? picked = await showCustomTimePicker(
+          context,
+          TimeOfDay.fromDateTime(selectedDate),
+        );
+        if (picked == null) return;
+        setState(() {
+          selectedDate = DateTime(
+            selectedDate.year,
+            selectedDate.month,
+            selectedDate.day,
+            picked.hour,
+            picked.minute,
+          );
+        });
+      } else if (step == "note") {
+        await openBottomSheet(
+          context,
+          popupWithKeyboard: true,
+          PopupFramework(
+            title: "note".tr(),
+            child: SelectText(
+              buttonLabel: (isLast && addImmediately)
+                  ? textAddTransaction
+                  : "done".tr(),
+              popContext: false,
+              setSelectedText: (_) {},
+              placeholder: "notes-placeholder".tr(),
+              icon: appStateSettings["outlinedIcons"]
+                  ? Icons.sticky_note_2_outlined
+                  : Icons.sticky_note_2_rounded,
+              selectedText: _noteInputController.text,
+              nextWithInput: (text) async {
+                completedStep = true;
+                setSelectedNoteController(text);
+                popRoute(context);
+              },
+            ),
+          ),
+        );
+        if (!completedStep) return;
+      }
+    }
+
+    if (addImmediately &&
+        mounted &&
+        selectedCategory != null &&
+        (selectedAmount ?? 0) > 0) {
+      await addTransaction();
+      if (mounted) popRoute(context);
     }
   }
 
@@ -4152,7 +4280,7 @@ Future<List<int>?> getGoogleDriveFileImageData(String url) async {
         await signInGoogle(drivePermissionsAttachments: true);
       }
 
-      final authHeaders = await googleUser!.authHeaders;
+      final authHeaders = await getGoogleAuthHeaders();
       final authenticateClient = GoogleAuthClient(authHeaders);
       drive.DriveApi driveApi = drive.DriveApi(authenticateClient);
 

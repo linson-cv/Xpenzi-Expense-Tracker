@@ -32,7 +32,7 @@ class _RecurringHubPageState extends State<RecurringHubPage>
     super.initState();
     _tabController = TabController(length: 2, vsync: this, initialIndex: widget.initialIndex);
     _tabController.addListener(() {
-      if (mounted) setState(() {});
+      if (mounted && !_tabController.indexIsChanging) setState(() {});
     });
   }
 
@@ -96,10 +96,14 @@ class _RecurringHubPageState extends State<RecurringHubPage>
                           color: Theme.of(context).colorScheme.primary,
                         ),
                         const SizedBox(width: 8),
-                        TextFont(
-                          text: "Recurring Projections",
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
+                        const Expanded(
+                          child: TextFont(
+                            text: "Recurring Projections",
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ],
                     ),
@@ -107,43 +111,60 @@ class _RecurringHubPageState extends State<RecurringHubPage>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            TextFont(
-                              text: "Monthly Estimate",
-                              fontSize: 13,
-                              textColor: getColor(context, "textLight"),
-                            ),
-                            TextFont(
-                              text: convertToMoney(
-                                Provider.of<AllWallets>(context),
-                                monthlyEstimate,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              TextFont(
+                                text: "Monthly Estimate",
+                                fontSize: 13,
+                                textColor: getColor(context, "textLight"),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20,
-                              textColor: getColor(context, "expenseAmount"),
-                            ),
-                          ],
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: TextFont(
+                                  text: convertToMoney(
+                                    Provider.of<AllWallets>(context),
+                                    monthlyEstimate,
+                                  ),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 20,
+                                  textColor: getColor(context, "expenseAmount"),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            TextFont(
-                              text: "Annual Estimate",
-                              fontSize: 13,
-                              textColor: getColor(context, "textLight"),
-                            ),
-                            TextFont(
-                              text: convertToMoney(
-                                Provider.of<AllWallets>(context),
-                                annualEstimate,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              TextFont(
+                                text: "Annual Estimate",
+                                fontSize: 13,
+                                textColor: getColor(context, "textLight"),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20,
-                              textColor: Theme.of(context).colorScheme.primary,
-                            ),
-                          ],
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: TextFont(
+                                  text: convertToMoney(
+                                    Provider.of<AllWallets>(context),
+                                    annualEstimate,
+                                  ),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 20,
+                                  textColor: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -162,15 +183,20 @@ class _RecurringHubPageState extends State<RecurringHubPage>
               color: getColor(context, "lightDarkAccentHeavyLight"),
               borderRadius: BorderRadius.circular(15),
             ),
-            child: TabBar(
-              controller: _tabController,
-              indicatorColor: Theme.of(context).colorScheme.primary,
-              labelColor: Theme.of(context).colorScheme.primary,
-              unselectedLabelColor: getColor(context, "textLight"),
-              tabs: const [
-                Tab(text: "Subscriptions"),
-                Tab(text: "Scheduled Bills"),
-              ],
+            child: Material(
+              type: MaterialType.transparency,
+              borderRadius: BorderRadius.circular(15),
+              clipBehavior: Clip.antiAlias,
+              child: TabBar(
+                controller: _tabController,
+                indicatorColor: Theme.of(context).colorScheme.primary,
+                labelColor: Theme.of(context).colorScheme.primary,
+                unselectedLabelColor: getColor(context, "textLight"),
+                tabs: const [
+                  Tab(text: "Subscriptions"),
+                  Tab(text: "Scheduled Bills"),
+                ],
+              ),
             ),
           ),
         ),

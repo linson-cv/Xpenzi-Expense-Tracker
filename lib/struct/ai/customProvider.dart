@@ -8,24 +8,7 @@ class CustomAiProvider extends BaseAiProvider {
   AiProviderType get providerType => AiProviderType.custom;
 
   @override
-  List<AiModelOption> get availableModels => const [
-        AiModelOption(
-          key: "deepseek/deepseek-chat",
-          label: "DeepSeek V3",
-          description: "Via OpenRouter: high performance and extremely economical.",
-          isDefault: true,
-        ),
-        AiModelOption(
-          key: "meta-llama/llama-3.3-70b-instruct",
-          label: "Llama 3.3 70B",
-          description: "Via OpenRouter: state-of-the-art open-weights model.",
-        ),
-        AiModelOption(
-          key: "mistralai/mistral-small-24b-instruct-2501",
-          label: "Mistral Small",
-          description: "Via OpenRouter: fast, cost-effective reasoning.",
-        ),
-      ];
+  List<AiModelOption> get availableModels => const [];
 
   String _resolveBaseUrl(String? customEndpoint) {
     if (customEndpoint == null || customEndpoint.trim().isEmpty) {

@@ -28,8 +28,6 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
-apply plugin: 'com.google.gms.google-services'
-
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file('key.properties')
 if (keystorePropertiesFile.exists()) {
@@ -38,7 +36,7 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace "com.navlinlabs.xpenzi"
-    compileSdkVersion 36
+    compileSdkVersion 37
     ndkVersion = "28.2.13676358"
 
     sourceSets {
@@ -68,10 +66,6 @@ android {
       targetCompatibility JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-      jvmTarget = '17'
-    }
-
     signingConfigs {
         release {
             keyAlias keystoreProperties['keyAlias']
@@ -90,12 +84,36 @@ android {
     }
 }
 
+// AGP 9.1+ with overridden rootProject.buildDir ('../build') can extract default ProGuard files
+// into build/app/intermediates while getDefaultProguardFile() resolves android/app/build/intermediates.
+tasks.configureEach { task ->
+    if (task.name == 'minifyReleaseWithR8') {
+        task.dependsOn('extractProguardFiles')
+        task.doFirst {
+            def src = file("${project.buildDir}/intermediates/default_proguard_files")
+            def dst = file("${project.projectDir}/build/intermediates/default_proguard_files")
+            if (src.exists() && src.canonicalPath != dst.canonicalPath) {
+                copy {
+                    from src
+                    into dst
+                }
+            }
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
 flutter {
     source '../..'
 }
 
 dependencies {
-    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
+    implementation 'androidx.activity:activity-ktx:1.10.1'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
     implementation platform('com.google.firebase:firebase-bom:34.17.0')
     implementation 'com.google.firebase:firebase-analytics'

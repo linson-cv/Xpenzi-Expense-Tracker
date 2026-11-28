@@ -26,7 +26,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
-import 'dart:io';
 import 'package:csv/csv.dart';
 import 'package:flutter_charset_detector/flutter_charset_detector.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
@@ -55,19 +54,19 @@ class _ImportCSVState extends State<ImportCSV> {
 
   Future<String?> _getCSVStringFromBackupFile() async {
     dynamic csvStringOut = await openLoadingPopupTryCatch(() async {
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
+      final List<PlatformFile> files = await FilePicker.pickFiles(
         allowedExtensions: ['csv'],
         type: FileType.custom,
       );
 
-      if (result != null) {
+      if (files.isNotEmpty) {
+        final PlatformFile pickedFile = files.single;
         String csvString;
         if (kIsWeb) {
-          List<int> fileBytes = result.files.single.bytes!;
+          final Uint8List fileBytes = await pickedFile.readAsBytes();
           csvString = utf8.decode(fileBytes);
         } else {
-          File file = File(result.files.single.path ?? "");
-          Uint8List fileBytes = await file.readAsBytes();
+          final Uint8List fileBytes = await pickedFile.readAsBytes();
           DecodingResult decoded = await CharsetDetector.autoDecode(fileBytes);
           csvString = decoded.string;
         }
@@ -106,11 +105,11 @@ class _ImportCSVState extends State<ImportCSV> {
   Future<void> _assignColumns(String csvString,
       {bool importFromSheets = false}) async {
     try {
-      List<List<String>> fileContents = const CsvToListConverter().convert(
-        csvString,
-        eol: '\n',
-        shouldParseNumbers: false,
-      );
+      List<List<String>> fileContents =
+          Csv(lineDelimiter: '\n', dynamicTyping: false)
+              .decode(csvString)
+              .map((row) => row.map((cell) => cell.toString()).toList())
+              .toList();
       int maxColumns = fileContents.fold(
           0, (prev, element) => element.length > prev ? element.length : prev);
 
@@ -814,9 +813,9 @@ Future saveSampleCSV({required BuildContext boxContext}) async {
       "",
       "",
     ]);
-    String csv = const ListToCsvConverter().convert(csvData);
+    String csvString = csv.encode(csvData);
     String fileName = "xpenzi-import-template${DateTime.now().millisecondsSinceEpoch}.csv";
-    return saveCSV(boxContext: boxContext, csv: csv, fileName: fileName);
+    return saveCSV(boxContext: boxContext, csv: csvString, fileName: fileName);
   });
   return;
 }

@@ -403,6 +403,12 @@ String getWordedDateShort(
   }
 
   final locale = navigatorKey.currentContext?.locale.toString();
+  final String customDateFormat =
+      (appStateSettings["dateFormat"] ?? "system").toString();
+
+  if (customDateFormat != "system" && customDateFormat.isNotEmpty) {
+    return DateFormat(customDateFormat, locale).format(date);
+  }
 
   if (includeYear) {
     return DateFormat.yMMMd(locale).format(date);
@@ -429,6 +435,15 @@ String getWordedDateShortMore(
     } else {
       return checkYesterdayTodayTomorrow(date);
     }
+  }
+  final String customDateFormat =
+      (appStateSettings["dateFormat"] ?? "system").toString();
+  if (customDateFormat != "system" && customDateFormat.isNotEmpty) {
+    final String formatted = DateFormat(customDateFormat, locale).format(date);
+    if (includeTime) {
+      return "$formatted - ${getWordedTime(locale, date)}";
+    }
+    return formatted;
   }
   if (includeYear) {
     return "${DateFormat.MMMMd(locale).format(date)}, ${DateFormat.y(locale).format(date)}";
@@ -735,7 +750,7 @@ String getWelcomeMessage() {
     "greetings-afternoon-2".tr(),
     "Keep up the momentum ⚡",
     "Good afternoon 🌤️",
-    "Midday check-in 📊",
+    "Midday check-in ✨",
   ];
   List<String> greetingsEvening = [
     "greetings-evening-1".tr(),

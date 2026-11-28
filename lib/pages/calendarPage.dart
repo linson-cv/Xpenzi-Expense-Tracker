@@ -40,7 +40,7 @@ class _CalendarPageState extends State<CalendarPage> {
     final DateTime start =
         DateTime(_focusedMonth.year, _focusedMonth.month, 1);
     final DateTime end =
-        DateTime(_focusedMonth.year, _focusedMonth.month + 1, 0);
+        DateTime(_focusedMonth.year, _focusedMonth.month + 1, 0, 23, 59, 59, 999);
 
     return PageFramework(
       title: "calendar".tr(),
@@ -181,57 +181,75 @@ class _MonthlySummary extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           // Expense (Red arrow down)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.arrow_drop_down_rounded,
-                color: Theme.of(context).colorScheme.error,
-                size: 22,
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.arrow_drop_down_rounded,
+                    color: Theme.of(context).colorScheme.error,
+                    size: 22,
+                  ),
+                  TextFont(
+                    text: convertToMoney(allWallets, expense),
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    textColor: Theme.of(context).colorScheme.error,
+                  ),
+                ],
               ),
-              TextFont(
-                text: convertToMoney(allWallets, expense),
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                textColor: Theme.of(context).colorScheme.error,
-              ),
-            ],
+            ),
           ),
+          const SizedBox(width: 6),
           // Income (Green arrow up)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.arrow_drop_up_rounded,
-                color: Theme.of(context).colorScheme.primary,
-                size: 22,
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.arrow_drop_up_rounded,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 22,
+                  ),
+                  TextFont(
+                    text: convertToMoney(allWallets, income),
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    textColor: Theme.of(context).colorScheme.primary,
+                  ),
+                ],
               ),
-              TextFont(
-                text: convertToMoney(allWallets, income),
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                textColor: Theme.of(context).colorScheme.primary,
-              ),
-            ],
+            ),
           ),
+          const SizedBox(width: 6),
           // Balance / Net (= amount)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const TextFont(
-                text: "= ",
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const TextFont(
+                    text: "= ",
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  TextFont(
+                    text:
+                        "${net < 0 ? '-' : ''}${convertToMoney(allWallets, net.abs())}",
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    textColor: net >= 0
+                        ? Theme.of(context).colorScheme.onSurface
+                        : Theme.of(context).colorScheme.error,
+                  ),
+                ],
               ),
-              TextFont(
-                text: "${net < 0 ? '-' : ''}${convertToMoney(allWallets, net.abs())}",
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                textColor: net >= 0
-                    ? Theme.of(context).colorScheme.onSurface
-                    : Theme.of(context).colorScheme.error,
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -434,15 +452,19 @@ class _DayCell extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 2),
-            TextFont(
-              text: amountStr,
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-              textColor: isSelected
-                  ? textColor.withValues(alpha: 0.9)
-                  : (hasTx && totals!.expense > 0)
-                      ? Theme.of(context).colorScheme.error.withValues(alpha: 0.85)
-                      : textColor.withValues(alpha: 0.5),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: TextFont(
+                text: amountStr,
+                fontSize: 10,
+                maxLines: 1,
+                fontWeight: FontWeight.w500,
+                textColor: isSelected
+                    ? textColor.withValues(alpha: 0.9)
+                    : (hasTx && totals!.expense > 0)
+                        ? Theme.of(context).colorScheme.error.withValues(alpha: 0.85)
+                        : textColor.withValues(alpha: 0.5),
+              ),
             ),
           ],
         ),
@@ -502,14 +524,11 @@ class _DayDetailPanel extends StatelessWidget {
                   ),
                   IconButton(
                     onPressed: () {
-                      Navigator.push(
+                      pushRoute(
                         context,
-                        MaterialPageRoute(
-                          builder: (_) => AddTransactionPage(
-                            routesToPopAfterDelete:
-                                RoutesToPopAfterDelete.None,
-                            selectedDate: selectedDay,
-                          ),
+                        AddTransactionPage(
+                          routesToPopAfterDelete: RoutesToPopAfterDelete.None,
+                          selectedDate: selectedDay,
                         ),
                       );
                     },
@@ -529,26 +548,32 @@ class _DayDetailPanel extends StatelessWidget {
               padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  _AmountBadge(
-                    label: "income".tr(),
-                    amount: income,
-                    allWallets: allWallets,
-                    isPositive: true,
+                  Expanded(
+                    child: _AmountBadge(
+                      label: "income".tr(),
+                      amount: income,
+                      allWallets: allWallets,
+                      isPositive: true,
+                    ),
                   ),
-                  const SizedBox(width: 16),
-                  _AmountBadge(
-                    label: "expense".tr(),
-                    amount: expense,
-                    allWallets: allWallets,
-                    isPositive: false,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _AmountBadge(
+                      label: "expense".tr(),
+                      amount: expense,
+                      allWallets: allWallets,
+                      isPositive: false,
+                    ),
                   ),
-                  const SizedBox(width: 16),
-                  _AmountBadge(
-                    label: "net".tr(),
-                    amount: net,
-                    allWallets: allWallets,
-                    isPositive: net >= 0,
-                    showSign: true,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _AmountBadge(
+                      label: "net".tr(),
+                      amount: net,
+                      allWallets: allWallets,
+                      isPositive: net >= 0,
+                      showSign: true,
+                    ),
                   ),
                 ],
               ),
@@ -576,21 +601,19 @@ class _DayDetailPanel extends StatelessWidget {
                   child: Tappable(
                     color: Colors.transparent,
                     onTap: () {
-                      Navigator.push(
+                      pushRoute(
                         context,
-                        MaterialPageRoute(
-                          builder: (_) => TransactionsSearchPage(
-                            initialFilters: SearchFilters().copyWith(
-                              dateTimeRange: DateTimeRange(
-                                start: selectedDay,
-                                end: DateTime(
-                                  selectedDay.year,
-                                  selectedDay.month,
-                                  selectedDay.day,
-                                  23,
-                                  59,
-                                  59,
-                                ),
+                        TransactionsSearchPage(
+                          initialFilters: SearchFilters().copyWith(
+                            dateTimeRange: DateTimeRange(
+                              start: selectedDay,
+                              end: DateTime(
+                                selectedDay.year,
+                                selectedDay.month,
+                                selectedDay.day,
+                                23,
+                                59,
+                                59,
                               ),
                             ),
                           ),
@@ -648,25 +671,32 @@ class _AmountBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String sign = showSign && amount > 0 ? "+" : "";
+    final String sign =
+        showSign ? (amount > 0 ? "+" : (amount < 0 ? "-" : "")) : "";
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextFont(
           text: label,
           fontSize: 11,
+          maxLines: 1,
           textColor: Theme.of(context)
               .colorScheme
               .onSurface
               .withValues(alpha: 0.55),
         ),
-        TextFont(
-          text: "$sign${convertToMoney(allWallets, amount.abs())}",
-          fontSize: 13,
-          fontWeight: FontWeight.bold,
-          textColor: isPositive
-              ? Theme.of(context).colorScheme.primary
-              : Theme.of(context).colorScheme.error,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: TextFont(
+            text: "$sign${convertToMoney(allWallets, amount.abs())}",
+            fontSize: 13,
+            maxLines: 1,
+            fontWeight: FontWeight.bold,
+            textColor: isPositive
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.error,
+          ),
         ),
       ],
     );
@@ -688,40 +718,55 @@ class _MiniTransactionRow extends StatelessWidget {
     final double converted = tx.amount.abs() * ratio;
 
     return Padding(
-      padding: const EdgeInsetsDirectional.only(
-          start: 16, end: 16, top: 4, bottom: 4),
-      child: Row(
-        children: [
-          Icon(
-            tx.income
-                ? (appStateSettings["outlinedIcons"]
-                    ? Icons.arrow_upward_outlined
-                    : Icons.arrow_upward_rounded)
-                : (appStateSettings["outlinedIcons"]
-                    ? Icons.arrow_downward_outlined
-                    : Icons.arrow_downward_rounded),
-            size: 16,
-            color: tx.income
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).colorScheme.error,
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 1),
+      child: Tappable(
+        color: Colors.transparent,
+        borderRadius: 10,
+        onTap: () => pushRoute(
+          context,
+          AddTransactionPage(
+            transaction: tx,
+            routesToPopAfterDelete: RoutesToPopAfterDelete.One,
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextFont(
-              text: tx.name.isNotEmpty ? tx.name : "transaction".tr(),
-              fontSize: 13,
-              maxLines: 1,
-            ),
+        ),
+        child: Padding(
+          padding:
+              const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            children: [
+              Icon(
+                tx.income
+                    ? (appStateSettings["outlinedIcons"]
+                        ? Icons.arrow_upward_outlined
+                        : Icons.arrow_upward_rounded)
+                    : (appStateSettings["outlinedIcons"]
+                        ? Icons.arrow_downward_outlined
+                        : Icons.arrow_downward_rounded),
+                size: 16,
+                color: tx.income
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.error,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextFont(
+                  text: tx.name.isNotEmpty ? tx.name : "transaction".tr(),
+                  fontSize: 13,
+                  maxLines: 1,
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextFont(
+                text: convertToMoney(allWallets, converted),
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                textColor: tx.income
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.error,
+              ),
+            ],
           ),
-          TextFont(
-            text: convertToMoney(allWallets, converted),
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            textColor: tx.income
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).colorScheme.error,
-          ),
-        ],
+        ),
       ),
     );
   }

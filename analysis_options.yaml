@@ -36,9 +36,12 @@ analyzer:
     unused_field: ignore
     non_constant_identifier_names: ignore
     const_instance_field: ignore
+    strict_top_level_inference: ignore
+    unintended_html_in_doc_comment: ignore
 
 linter:
   rules:
+    strict_top_level_inference: false
     prefer_const_constructors: false
     prefer_const_literals_to_create_immutables: false
     prefer_const_constructors_in_immutables: false

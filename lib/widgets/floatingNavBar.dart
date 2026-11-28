@@ -63,132 +63,152 @@ class FloatingNavBar extends StatelessWidget {
               ),
             ],
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              for (int i = 0; i < 3; i++) ...[
-                Builder(builder: (context) {
-                  String shortcutKey = appStateSettings[navShortcutKeys[i]] ?? "";
-                  NavBarIconData iconData = navBarIconsData[shortcutKey] ??
-                      navBarIconsData[i == 0
-                          ? "home"
-                          : i == 1
-                              ? "transactions"
-                              : "budgets"]!;
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(32),
+            clipBehavior: Clip.antiAlias,
+            child: Builder(
+              builder: (context) {
+              final bool leftHanded = appStateSettings["leftHandedMode"] == true;
+              final List<Widget> navItems = [
+                for (int i = 0; i < 3; i++)
+                  Builder(builder: (context) {
+                    String shortcutKey = appStateSettings[navShortcutKeys[i]] ?? "";
+                    NavBarIconData iconData = navBarIconsData[shortcutKey] ??
+                        navBarIconsData[i == 0
+                            ? "home"
+                            : i == 1
+                                ? "transactions"
+                                : "budgets"]!;
 
-                  bool isSelected = selectedIndex == i;
+                    bool isSelected = selectedIndex == i;
 
-                  return Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(24),
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        onItemTapped(i);
-                      },
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            width: isSelected ? 56 : 36,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: isSelected ? activeIndicatorColor : Colors.transparent,
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Center(
-                              child: Icon(
-                                iconData.iconData,
-                                size: 22,
-                                color: isSelected ? activeIconColor : inactiveIconColor,
+                    return Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          onItemTapped(i);
+                        },
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              width: isSelected ? 56 : 36,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: isSelected ? activeIndicatorColor : Colors.transparent,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Center(
+                                child: Icon(
+                                  iconData.iconData,
+                                  size: 22,
+                                  color: isSelected ? activeIconColor : inactiveIconColor,
+                                ),
                               ),
                             ),
-                          ),
-                          if (showLabels) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              iconData.label.tr().length > 12 &&
-                                      iconData.labelShort != null
-                                  ? (iconData.labelShort ?? "").tr()
-                                  : iconData.label.tr(),
-                              style: TextStyle(
-                                fontFamily: appStateSettings["font"],
-                                fontSize: 10.5,
-                                fontWeight: isSelected
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                                color: isSelected
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withValues(alpha: 0.7),
+                            if (showLabels) ...[
+                              const SizedBox(height: 2),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    iconData.label.tr().length > 12 &&
+                                            iconData.labelShort != null
+                                        ? (iconData.labelShort ?? "").tr()
+                                        : iconData.label.tr(),
+                                    style: TextStyle(
+                                      fontFamily: appStateSettings["font"],
+                                      fontSize: 10.5,
+                                      fontWeight: isSelected
+                                          ? FontWeight.bold
+                                          : FontWeight.normal,
+                                      color: isSelected
+                                          ? Theme.of(context).colorScheme.primary
+                                          : Theme.of(context)
+                                              .colorScheme
+                                              .onSurface
+                                              .withValues(alpha: 0.7),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            ],
                           ],
+                        ),
+                      ),
+                    );
+                  }),
+                // More / Settings Item
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      onItemTapped(3);
+                    },
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          width: selectedIndex == 3 ? 56 : 36,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: selectedIndex == 3 ? activeIndicatorColor : Colors.transparent,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Center(
+                            child: Icon(
+                              navBarIconsData["more"]!.iconData,
+                              size: 22,
+                              color: selectedIndex == 3 ? activeIconColor : inactiveIconColor,
+                            ),
+                          ),
+                        ),
+                        if (showLabels) ...[
+                          const SizedBox(height: 2),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                navBarIconsData["more"]!.label.tr(),
+                                style: TextStyle(
+                                  fontFamily: appStateSettings["font"],
+                                  fontSize: 10.5,
+                                  fontWeight: selectedIndex == 3
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                  color: selectedIndex == 3
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.7),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
                         ],
-                      ),
-                    ),
-                  );
-                }),
-              ],
-              // More / Settings Item
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(24),
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    onItemTapped(3);
-                  },
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        width: selectedIndex == 3 ? 56 : 36,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: selectedIndex == 3 ? activeIndicatorColor : Colors.transparent,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Center(
-                          child: Icon(
-                            navBarIconsData["more"]!.iconData,
-                            size: 22,
-                            color: selectedIndex == 3 ? activeIconColor : inactiveIconColor,
-                          ),
-                        ),
-                      ),
-                      if (showLabels) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          navBarIconsData["more"]!.label.tr(),
-                          style: TextStyle(
-                            fontFamily: appStateSettings["font"],
-                            fontSize: 10.5,
-                            fontWeight: selectedIndex == 3
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: selectedIndex == 3
-                                ? Theme.of(context).colorScheme.primary
-                                : Theme.of(context)
-                                    .colorScheme
-                                    .onSurface
-                                    .withValues(alpha: 0.7),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
                       ],
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ];
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: leftHanded ? navItems.reversed.toList() : navItems,
+              );
+            },
+            ),
           ),
         ),
       ),

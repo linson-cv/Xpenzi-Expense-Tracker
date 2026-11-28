@@ -15,6 +15,7 @@ import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntry.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/functions.dart';
@@ -60,6 +61,22 @@ class _TrashPageState extends State<TrashPage> {
     );
   }
 
+  Future<Transaction?> _resolveRestorableTransaction(Transaction tx) async {
+    if (await database.getCategoryInstanceOrNull(tx.categoryFk) != null) {
+      return tx;
+    }
+    final allCats = await database.getAllCategories();
+    final TransactionCategory? fallback =
+        allCats.where((c) => !c.archived && c.income == tx.income).firstOrNull ??
+            allCats.where((c) => !c.archived).firstOrNull ??
+            allCats.firstOrNull;
+    if (fallback == null) return null;
+    return tx.copyWith(
+      categoryFk: fallback.categoryPk,
+      subCategoryFk: const Value(null),
+    );
+  }
+
   Future<void> _restoreAll(List<TransactionActivityLog> items) async {
     openPopup(
       context,
@@ -74,15 +91,18 @@ class _TrashPageState extends State<TrashPage> {
         int restoredCount = 0;
         for (var item in items) {
           if (item.transaction != null && item.deleteLog != null) {
-            if (await database
-                    .getCategoryInstanceOrNull(item.transaction!.categoryFk) !=
-                null) {
-              await database.createOrUpdateTransaction(item.transaction!);
+            final restorableTx =
+                await _resolveRestorableTransaction(item.transaction!);
+            if (restorableTx != null) {
+              await database.createOrUpdateTransaction(restorableTx);
               await database.deleteDeleteLog(item.deleteLog!.deleteLogPk);
+              recentlyDeletedTransactions
+                  .removeWhere((entry) => entry.key == item.deleteLog!.entryPk);
               restoredCount++;
             }
           }
         }
+        await saveRecentlyDeletedTransactions();
         popRoute(context);
         openSnackbar(
           SnackbarMessage(
@@ -112,15 +132,18 @@ class _TrashPageState extends State<TrashPage> {
           if (item.transaction != null &&
               item.deleteLog != null &&
               selectedPks.contains(item.transaction!.transactionPk)) {
-            if (await database
-                    .getCategoryInstanceOrNull(item.transaction!.categoryFk) !=
-                null) {
-              await database.createOrUpdateTransaction(item.transaction!);
+            final restorableTx =
+                await _resolveRestorableTransaction(item.transaction!);
+            if (restorableTx != null) {
+              await database.createOrUpdateTransaction(restorableTx);
               await database.deleteDeleteLog(item.deleteLog!.deleteLogPk);
+              recentlyDeletedTransactions
+                  .removeWhere((entry) => entry.key == item.deleteLog!.entryPk);
               restoredCount++;
             }
           }
         }
+        await saveRecentlyDeletedTransactions();
         globalSelectedID.value[pageId] = [];
         globalSelectedID.notifyListeners();
         popRoute(context);

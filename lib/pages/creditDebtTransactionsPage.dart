@@ -83,6 +83,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
     _tabController.removeListener(onTabController);
     _tabController.dispose();
     _searchController.dispose();
+    _searchFocusNode.dispose();
     // PageFramework takes care of the dispose lifecycle
     // _scrollController.dispose();
     super.dispose();

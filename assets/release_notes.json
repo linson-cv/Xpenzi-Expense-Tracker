@@ -1,17 +1,32 @@
 {
-  "version": "1.4.8+45",
-  "releaseName": "v1.4.8 Battery-Saver Listener, Faster Ask AI & UI Fixes",
-  "releasedDate": "2026-11-21",
+  "version": "1.5.1+47",
+  "releaseName": "v1.5.1 Customization, Data Recovery, Faster DB & Search/UI Polish",
+  "releasedDate": "2026-11-28",
   "majorChanges": [],
   "notes": [
-    "🔋 Battery-Saver Notification Listener: Added a lightweight native Android notification queue that captures bank & payment alerts while closed and syncs them on app open—with a setup prompt and settings toggle to choose Battery Saver or Real-Time Monitor",
-    "⚡ Faster & More Accurate Ask AI: Added an instant on-device query parser, single-pass LLM query planning, multi-currency totals, and removed duplicate loading spinners",
-    "✅ Auto-Recorded Review Fix: Reviewed, edited, and saved auto-recorded transactions now stay dismissed reliably across background and UI isolates",
-    "🧭 Transactions Top Bar: Shows all action icons on load and collapses them into the More (⋮) menu while scrolling",
-    "📂 Grouped Accordion FAQ: Organized Guide / FAQ into clean category sections with expandable accordions",
-    "✨ Explore Edit Fix: Hidden/disabled Premium card no longer appears in Explore edit mode"
+    "🔢 Number Pad Customization: Added Automatic Decimal Addition alongside Haptic Feedback and 123/789 Number Pad order",
+    "📅 Date Format & Font Scale: Choose your preferred date format (DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD, etc.) and adjust global Font Scale (0.85x–1.30x)",
+    "✋ Left-Handed Mode: Flip the bottom navigation bar order and align floating action buttons to the left",
+    "📝 Editable Initial Input Prompts: Reorder, add, or remove fields prompted when adding a transaction and toggle auto-save",
+    "💾 Data Recovery & Local Backups: New Data Recovery hub with automatic periodic local backups, backup limits, and one-tap restore",
+    "⚡ Faster Queries & Modern Search/Filters: Added SQLite composite indexes, responsive Search & Sort controls, Material 3 Filter cards, Calendar end-of-month & tap fixes, and offline Ask AI support",
+    "✨ Polished Home Greetings & App Shortcuts: Replaced the midday chart emoji and added proper icons to Android long-press app shortcuts"
   ],
   "previousReleases": [
+    {
+      "version": "1.4.8+45",
+      "releaseName": "v1.4.8 Battery-Saver Listener, Faster Ask AI & UI Fixes",
+      "releasedDate": "2026-11-21",
+      "majorChanges": [],
+      "notes": [
+        "🔋 Battery-Saver Notification Listener: Added a lightweight native Android notification queue that captures bank & payment alerts while closed and syncs them on app open—with a setup prompt and settings toggle to choose Battery Saver or Real-Time Monitor",
+        "⚡ Faster & More Accurate Ask AI: Added an instant on-device query parser, single-pass LLM query planning, multi-currency totals, and removed duplicate loading spinners",
+        "✅ Auto-Recorded Review Fix: Reviewed, edited, and saved auto-recorded transactions now stay dismissed reliably across background and UI isolates",
+        "🧭 Transactions Top Bar: Shows all action icons on load and collapses them into the More (⋮) menu while scrolling",
+        "📂 Grouped Accordion FAQ: Organized Guide / FAQ into clean category sections with expandable accordions",
+        "✨ Explore Edit Fix: Hidden/disabled Premium card no longer appears in Explore edit mode"
+      ]
+    },
     {
       "version": "1.4.7+44",
       "releaseName": "v1.4.7 Dynamic App Bar, Account Balance Migration & UI Polish",

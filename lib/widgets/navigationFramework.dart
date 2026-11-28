@@ -526,41 +526,51 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
           },
         ),
       ),
-      Align(
-        alignment: AlignmentDirectional.bottomEnd,
-        child: Padding(
-          padding: EdgeInsetsDirectional.only(
-            bottom: getHeightNavigationSidebar(context) + 15,
-            end: 15,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              AnimateFAB(
-                key: const ValueKey(2),
-                fab: AskAiFAB(
-                  tooltip: "Ask AI",
-                  onTap: () {
-                    openAskAiBottomSheet(context);
-                  },
-                ),
-                condition: [0, 1, 2, 14].contains(currentPage),
+      Builder(
+        builder: (context) {
+          final bool leftHanded = appStateSettings["leftHandedMode"] == true;
+          return Align(
+            alignment: leftHanded
+                ? AlignmentDirectional.bottomStart
+                : AlignmentDirectional.bottomEnd,
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(
+                bottom: getHeightNavigationSidebar(context) + 15,
+                start: leftHanded ? 15 : 0,
+                end: leftHanded ? 0 : 15,
               ),
-              const SizedBox(height: 10),
-              AnimateFAB(
-                key: const ValueKey(1),
-                fab: AddFAB(
-                  tooltip: "add-transaction".tr(),
-                  openPage: const AddTransactionPage(
-                    routesToPopAfterDelete: RoutesToPopAfterDelete.None,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: leftHanded
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.end,
+                children: [
+                  AnimateFAB(
+                    key: const ValueKey(2),
+                    fab: AskAiFAB(
+                      tooltip: "Ask AI",
+                      onTap: () {
+                        openAskAiBottomSheet(context);
+                      },
+                    ),
+                    condition: [0, 1, 2, 14].contains(currentPage),
                   ),
-                ),
-                condition: [0, 1, 2, 14].contains(currentPage),
+                  const SizedBox(height: 10),
+                  AnimateFAB(
+                    key: const ValueKey(1),
+                    fab: AddFAB(
+                      tooltip: "add-transaction".tr(),
+                      openPage: const AddTransactionPage(
+                        routesToPopAfterDelete: RoutesToPopAfterDelete.None,
+                      ),
+                    ),
+                    condition: [0, 1, 2, 14].contains(currentPage),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     ]);
   }

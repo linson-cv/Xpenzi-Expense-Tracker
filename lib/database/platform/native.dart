@@ -21,6 +21,8 @@ Future<FinanceDatabase> constructDb(String dbName,
         database.execute('PRAGMA journal_mode = WAL;');
         database.execute('PRAGMA busy_timeout = 5000;');
         database.execute('PRAGMA synchronous = NORMAL;');
+        database.execute('PRAGMA temp_store = MEMORY;');
+        database.execute('PRAGMA cache_size = -16000;');
       } catch (e) {
         print("Error setting PRAGMA for SQLite: $e");
       }

@@ -12,4 +12,8 @@ class Debouncer {
     _timer?.cancel();
     _timer = Timer(Duration(milliseconds: milliseconds), action);
   }
+
+  void dispose() {
+    _timer?.cancel();
+  }
 }

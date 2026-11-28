@@ -21,6 +21,7 @@ class AiManager {
     AiProviderType.claude: ClaudeProvider(),
     AiProviderType.custom: CustomAiProvider(),
   };
+  final Map<AiProviderType, String> _cachedLiveDefaultModels = {};
 
   BaseAiProvider getProvider(AiProviderType type) {
     return _providers[type] ?? _providers[AiProviderType.gemini]!;
@@ -44,9 +45,49 @@ class AiManager {
     String modelSetting = activeProviderType.modelSettingName;
     String? stored = appStateSettings[modelSetting]?.toString().trim();
     if (stored == null || stored.isEmpty || stored.toLowerCase() == "default") {
-      return activeProviderType.defaultModel;
+      return _cachedLiveDefaultModels[activeProviderType] ??
+          activeProviderType.defaultModel;
     }
     return stored;
+  }
+
+  Future<String> resolveActiveModel({
+    AiProviderType? providerOverride,
+    String? apiKeyOverride,
+    String? customEndpointOverride,
+  }) async {
+    final AiProviderType type = providerOverride ?? activeProviderType;
+    final String? stored = appStateSettings[type.modelSettingName]?.toString().trim();
+    if (stored != null && stored.isNotEmpty && stored.toLowerCase() != "default") {
+      return stored;
+    }
+    final String? cached = _cachedLiveDefaultModels[type];
+    if (cached != null && cached.isNotEmpty) {
+      return cached;
+    }
+    try {
+      final provider = getProvider(type);
+      final String key = (apiKeyOverride ??
+              appStateSettings[type.keySettingName] ??
+              "")
+          .toString()
+          .trim();
+      final String? endpoint = customEndpointOverride ??
+          appStateSettings["customAiEndpoint"]?.toString().trim();
+      final result = await provider.fetchAvailableModels(
+        apiKey: key,
+        customEndpoint: endpoint,
+      );
+      if (result.fromApi && result.models.isNotEmpty) {
+        final AiModelOption preferred = result.models.firstWhere(
+          (m) => m.isDefault,
+          orElse: () => result.models.first,
+        );
+        _cachedLiveDefaultModels[type] = preferred.key;
+        return preferred.key;
+      }
+    } catch (_) {}
+    return type.defaultModel;
   }
 
   bool isConfigured() {
@@ -69,7 +110,11 @@ class AiManager {
     String key = apiKeyOverride ??
         (appStateSettings[type.keySettingName] ?? "").toString().trim();
     String model = modelOverride ??
-        (appStateSettings[type.modelSettingName] ?? "").toString().trim();
+        await resolveActiveModel(
+          providerOverride: type,
+          apiKeyOverride: key,
+          customEndpointOverride: customEndpointOverride,
+        );
     String? endpoint = customEndpointOverride ??
         appStateSettings["customAiEndpoint"]?.toString().trim();
 
@@ -87,12 +132,19 @@ class AiManager {
     Map<String, List<String>> categoriesWithSubcategories =
         await _buildCategoryTree();
 
-    return await activeProvider.recommendCategory(
+    final String resolvedModel = await resolveActiveModel();
+    final raw = await activeProvider.recommendCategory(
       title: title,
       categoriesWithSubcategories: categoriesWithSubcategories,
       apiKey: getActiveApiKey(),
-      model: getActiveModel(),
+      model: resolvedModel,
       customEndpoint: appStateSettings["customAiEndpoint"]?.toString(),
+    );
+    if (raw == null) return null;
+    return _validateCategoryPair(
+      raw["category"],
+      raw["subcategory"],
+      categoriesWithSubcategories,
     );
   }
 
@@ -104,16 +156,18 @@ class AiManager {
         await _buildCategoryTree();
     List<String> wallets = _buildWalletsList(context);
 
-    return await activeProvider.parseTransactionText(
+    final String resolvedModel = await resolveActiveModel();
+    final rawList = await activeProvider.parseTransactionText(
       text: text,
       categoriesWithSubcategories: categoriesWithSubcategories,
       walletNames: wallets,
       extraRules: appStateSettings["aiExtraRules"]?.toString(),
       referenceTime: DateTime.now(),
       apiKey: getActiveApiKey(),
-      model: getActiveModel(),
+      model: resolvedModel,
       customEndpoint: appStateSettings["customAiEndpoint"]?.toString(),
     );
+    return _validateTransactions(rawList, categoriesWithSubcategories, wallets);
   }
 
   Future<List<ParsedAiTransaction>?> parseReceipt(
@@ -124,15 +178,160 @@ class AiManager {
         await _buildCategoryTree();
     List<String> wallets = _buildWalletsList(context);
 
-    return await activeProvider.parseReceiptImage(
+    final String resolvedModel = await resolveActiveModel();
+    final rawList = await activeProvider.parseReceiptImage(
       imageBytes: imageBytes,
       categoriesWithSubcategories: categoriesWithSubcategories,
       walletNames: wallets,
       apiKey: getActiveApiKey(),
-      model: getActiveModel(),
+      model: resolvedModel,
       customEndpoint: appStateSettings["customAiEndpoint"]?.toString(),
     );
+    return _validateTransactions(rawList, categoriesWithSubcategories, wallets);
   }
+
+  String? _cleanNullLike(String? value) {
+    if (value == null) return null;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    final lower = trimmed.toLowerCase();
+    if (lower == "null" || lower == "none" || lower == "n/a" || lower == "unknown") {
+      return null;
+    }
+    return trimmed;
+  }
+
+  Map<String, String?> _validateCategoryPair(
+    String? rawCategory,
+    String? rawSubcategory,
+    Map<String, List<String>> catalog,
+  ) {
+    if (catalog.isEmpty) {
+      return {
+        "category": _cleanNullLike(rawCategory),
+        "subcategory": _cleanNullLike(rawSubcategory),
+      };
+    }
+
+    final String? catCandidate = _cleanNullLike(rawCategory);
+    final String? subCandidate = _cleanNullLike(rawSubcategory);
+
+    String? matchedCategory;
+    String? matchedSubcategory;
+
+    if (catCandidate != null) {
+      final catLower = catCandidate.toLowerCase();
+      for (final mainName in catalog.keys) {
+        if (mainName.toLowerCase() == catLower) {
+          matchedCategory = mainName;
+          break;
+        }
+      }
+      // If LLM placed a subcategory name in the "category" field, resolve its parent
+      if (matchedCategory == null) {
+        for (final entry in catalog.entries) {
+          for (final subName in entry.value) {
+            if (subName.toLowerCase() == catLower) {
+              matchedCategory = entry.key;
+              matchedSubcategory = subName;
+              break;
+            }
+          }
+          if (matchedCategory != null) break;
+        }
+      }
+    }
+
+    if (matchedCategory != null && subCandidate != null) {
+      final subLower = subCandidate.toLowerCase();
+      final subs = catalog[matchedCategory] ?? const [];
+      for (final subName in subs) {
+        if (subName.toLowerCase() == subLower) {
+          matchedSubcategory = subName;
+          break;
+        }
+      }
+    } else if (matchedCategory == null && subCandidate != null) {
+      final subLower = subCandidate.toLowerCase();
+      for (final entry in catalog.entries) {
+        for (final subName in entry.value) {
+          if (subName.toLowerCase() == subLower) {
+            matchedCategory = entry.key;
+            matchedSubcategory = subName;
+            break;
+          }
+        }
+        if (matchedCategory != null) break;
+      }
+    }
+
+    return {
+      "category": matchedCategory,
+      "subcategory": matchedSubcategory,
+    };
+  }
+
+  String? _validateWalletName(String? rawWallet, List<String> walletNames) {
+    final cleaned = _cleanNullLike(rawWallet);
+    if (cleaned == null || walletNames.isEmpty) return null;
+    final lower = cleaned.toLowerCase();
+    for (final w in walletNames) {
+      if (w.toLowerCase() == lower) return w;
+    }
+    return null;
+  }
+
+  List<ParsedAiTransaction>? _validateTransactions(
+    List<ParsedAiTransaction>? rawList,
+    Map<String, List<String>> catalog,
+    List<String> walletNames,
+  ) {
+    if (rawList == null) return null;
+    return rawList.map((tx) {
+      final catPair = _validateCategoryPair(
+        tx.categoryName,
+        tx.subCategoryName,
+        catalog,
+      );
+      final double? safeAmount =
+          (tx.amount != null && tx.amount!.isFinite && tx.amount! >= 0)
+              ? tx.amount
+              : null;
+      return ParsedAiTransaction(
+        title: _cleanNullLike(tx.title),
+        amount: safeAmount,
+        income: tx.income,
+        categoryName: catPair["category"],
+        subCategoryName: catPair["subcategory"],
+        walletName: _validateWalletName(tx.walletName, walletNames),
+        dateTime: tx.dateTime,
+        note: _cleanNullLike(tx.note),
+      );
+    }).toList();
+  }
+
+  @visibleForTesting
+  Map<String, String?> validateCategoryPairForTest(
+    String? rawCategory,
+    String? rawSubcategory,
+    Map<String, List<String>> catalog,
+  ) =>
+      _validateCategoryPair(rawCategory, rawSubcategory, catalog);
+
+  @visibleForTesting
+  String? validateWalletNameForTest(
+    String? rawWallet,
+    List<String> walletNames,
+  ) =>
+      _validateWalletName(rawWallet, walletNames);
+
+  @visibleForTesting
+  List<ParsedAiTransaction>? validateTransactionsForTest(
+    List<ParsedAiTransaction>? rawList,
+    Map<String, List<String>> catalog,
+    List<String> walletNames,
+  ) =>
+      _validateTransactions(rawList, catalog, walletNames);
 
   Future<String?> generateAnswer({
     required String prompt,
@@ -140,11 +339,12 @@ class AiManager {
   }) async {
     if (!isConfigured()) return null;
 
+    final String resolvedModel = await resolveActiveModel();
     return await activeProvider.generateAnswer(
       prompt: prompt,
       systemInstruction: systemInstruction,
       apiKey: getActiveApiKey(),
-      model: getActiveModel(),
+      model: resolvedModel,
       customEndpoint: appStateSettings["customAiEndpoint"]?.toString(),
     );
   }

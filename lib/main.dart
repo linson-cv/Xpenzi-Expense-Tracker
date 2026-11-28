@@ -7,6 +7,7 @@ import 'package:budget/struct/iconObjects.dart';
 import 'package:budget/struct/keyboardIntents.dart';
 import 'package:budget/struct/logging.dart';
 import 'package:budget/widgets/fadeIn.dart';
+import 'package:budget/widgets/dataRecovery.dart';
 import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/initializeBiometrics.dart';
 import 'package:budget/struct/autoTransactionTracker.dart';
@@ -32,7 +33,6 @@ import 'package:flutter/services.dart';
 import 'package:budget/colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:device_preview/device_preview.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -127,20 +127,18 @@ void main() async {
     await loadCurrencyJSON();
     await loadLanguageNamesJSON();
     await initializeSettings();
+    performAutoLocalBackupIfNeeded();
     await initNotificationScanning();
     tz.initializeTimeZones();
 
-    try { final String locationName = await FlutterTimezone.getLocalTimezone(); tz.setLocalLocation(tz.getLocation(locationName)); } catch (_) { tz.setLocalLocation(tz.getLocation("America/New_York")); }
+    try { final timezoneInfo = await FlutterTimezone.getLocalTimezone(); tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier)); } catch (_) { tz.setLocalLocation(tz.getLocation("America/New_York")); }
     iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
         .compareTo((b.mostLikelyCategoryName ?? b.icon)));
     setHighRefreshRate();
     runApp(
-      DevicePreview(
-        enabled: enableDevicePreview,
-        builder: (context) => InitializeLocalizations(
-          child: RestartApp(
-            child: InitializeApp(key: appStateKey),
-          ),
+      InitializeLocalizations(
+        child: RestartApp(
+          child: InitializeApp(key: appStateKey),
         ),
       ),
     );
@@ -174,8 +172,7 @@ class _InitializeAppState extends State<InitializeApp> {
       showPerformanceOverlay: kProfileMode,
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
-      locale:
-          enableDevicePreview ? DevicePreview.locale(context) : context.locale,
+      locale: context.locale,
       shortcuts: shortcuts,
       actions: keyboardIntents,
       themeAnimationDuration: Duration.zero,
@@ -234,11 +231,21 @@ class _InitializeAppState extends State<InitializeApp> {
           ),
         );
 
+        final double fontScale =
+            (appStateSettings["fontScale"] as num?)?.toDouble() ?? 1.0;
+        final MediaQueryData mq = MediaQuery.of(context);
+        Widget scaledWidget = MediaQuery(
+          data: mq.copyWith(
+            textScaler: TextScaler.linear(mq.textScaler.scale(1.0) * fontScale),
+          ),
+          child: mainWidget,
+        );
+
         if (kIsWeb) {
           return FadeIn(
-              duration: const Duration(milliseconds: 1000), child: mainWidget);
+              duration: const Duration(milliseconds: 1000), child: scaledWidget);
         } else {
-          return mainWidget;
+          return scaledWidget;
         }
       },
       // ),

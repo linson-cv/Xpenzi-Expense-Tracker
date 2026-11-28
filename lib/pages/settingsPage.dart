@@ -13,6 +13,7 @@ import 'package:budget/pages/creditDebtTransactionsPage.dart';
 import 'package:budget/pages/editHomePage.dart';
 import 'package:budget/pages/editObjectivesPage.dart';
 import 'package:budget/pages/homePage/homePageNetWorth.dart';
+import 'package:budget/pages/initialInputPromptsPage.dart';
 import 'package:budget/pages/objectivesListPage.dart';
 import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/pages/transactionsListPage.dart';
@@ -23,6 +24,7 @@ import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/bottomNavBar.dart';
+import 'package:budget/widgets/dataRecovery.dart';
 import 'package:budget/widgets/exportDB.dart';
 import 'package:budget/widgets/exportPDF.dart';
 import 'package:budget/widgets/importCSV.dart';
@@ -1341,6 +1343,17 @@ class GeneralSettingsSubPage extends StatelessWidget {
                     ? Icons.label_outlined
                     : Icons.label_rounded,
               ),
+            SettingsContainerSwitch(
+              title: "Left-Handed Mode",
+              description: "Flip navigation bar order and align + button on the left",
+              onSwitched: (value) {
+                updateSettings("leftHandedMode", value, updateGlobalState: true);
+              },
+              initialValue: appStateSettings["leftHandedMode"] ?? false,
+              icon: appStateSettings["outlinedIcons"]
+                  ? Icons.back_hand_outlined
+                  : Icons.back_hand_rounded,
+            ),
             SettingsContainer(
               title: "Reset Home Page Layout",
               description: "Restore standard widget arrangement for home screen",
@@ -1589,6 +1602,7 @@ class ThemeStyleSettingsSubPage extends StatelessWidget {
               : Icons.text_fields_rounded,
           children: const [
             FontPickerSetting(),
+            FontScaleSetting(),
             IncreaseTextContrastSetting(),
           ],
         ),
@@ -1644,17 +1658,15 @@ class TransactionsSettingsSubPage extends StatelessWidget {
                 updateSettings("autoAddAssociatedTitles", value, updateGlobalState: true);
               },
             ),
-            SettingsContainerSwitch(
+            SettingsContainerOpenPage(
+              openPage: const InitialInputPromptsPage(),
               title: "Initial Input Prompts",
-              description: "When first adding a transaction",
-              initialValue: appStateSettings["askForTransactionTitle"] ?? true,
+              description: "Customize & reorder fields prompted when adding transactions",
               icon: appStateSettings["outlinedIcons"]
                   ? Icons.edit_note_outlined
                   : Icons.edit_note_rounded,
-              onSwitched: (value) {
-                updateSettings("askForTransactionTitle", value, updateGlobalState: true);
-              },
             ),
+            const NumberPadFormatSetting(),
             SettingsContainerSwitch(
               title: "Pin Account Filters",
               description: "Show quick account filter chips on transactions list under month selector",
@@ -1792,6 +1804,7 @@ class LocalizationSettingsSubPage extends StatelessWidget {
           title: "Calendar Format",
           icon: Icons.calendar_month_rounded,
           children: const [
+            DateFormatSetting(),
             Time24HourFormatSetting(),
             FirstDayOfWeekSetting(updateHomePage: true),
           ],
@@ -1803,6 +1816,7 @@ class LocalizationSettingsSubPage extends StatelessWidget {
           icon: Icons.pin_outlined,
           children: const [
             NumberFormattingSetting(),
+            NumberPadFormatSetting(),
             PercentagePrecisionSetting(),
           ],
         ),
@@ -1932,6 +1946,16 @@ class ImportExportSettingsSubPage extends StatelessWidget {
           title: "Backups & Sync",
           icon: Icons.backup_outlined,
           children: [
+            SettingsContainer(
+              title: "Data Recovery",
+              description: "Automatic local backups, restore & backup manager",
+              icon: appStateSettings["outlinedIcons"]
+                  ? Icons.restore_page_outlined
+                  : Icons.restore_page_rounded,
+              onTap: () {
+                openDataRecoveryPopup(context);
+              },
+            ),
             const ExportDB(),
             const ImportDB(),
             GoogleAccountLoginButton(
@@ -3008,6 +3032,64 @@ class NumberFormattingSetting extends StatelessWidget {
   }
 }
 
+class FontScaleSetting extends StatelessWidget {
+  const FontScaleSetting({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final double current =
+        (appStateSettings["fontScale"] as num?)?.toDouble() ?? 1.0;
+    return SettingsContainerDropdown(
+      title: "Font Scale",
+      description: "Adjust text size across the app",
+      icon: appStateSettings["outlinedIcons"]
+          ? Icons.format_size_outlined
+          : Icons.format_size_rounded,
+      initial: current.toStringAsFixed(2),
+      items: const ["0.85", "0.90", "0.95", "1.00", "1.05", "1.10", "1.15", "1.20", "1.30"],
+      onChanged: (value) async {
+        final double parsed = double.tryParse(value) ?? 1.0;
+        await updateSettings("fontScale", parsed, updateGlobalState: true);
+        appStateKey.currentState?.refreshAppState();
+      },
+      getLabel: (item) {
+        if (item == "1.00") return "1.0x (Default)";
+        return "${double.tryParse(item)?.toString() ?? item}x";
+      },
+    );
+  }
+}
+
+class DateFormatSetting extends StatelessWidget {
+  const DateFormatSetting({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsContainerDropdown(
+      title: "Date Format",
+      icon: appStateSettings["outlinedIcons"]
+          ? Icons.date_range_outlined
+          : Icons.date_range_rounded,
+      initial: (appStateSettings["dateFormat"] ?? "system").toString(),
+      items: const [
+        "system",
+        "dd/MM/yyyy",
+        "MM/dd/yyyy",
+        "yyyy-MM-dd",
+        "dd MMM yyyy",
+        "MMM dd, yyyy",
+      ],
+      onChanged: (value) async {
+        await updateSettings("dateFormat", value, updateGlobalState: true);
+      },
+      getLabel: (item) {
+        if (item == "system") return "System Default";
+        return "$item (${DateFormat(item).format(DateTime.now())})";
+      },
+    );
+  }
+}
+
 class Time24HourFormatSetting extends StatelessWidget {
   const Time24HourFormatSetting({super.key});
 
@@ -3374,6 +3456,19 @@ class _NumberPadFormatSettingPopupState
           ),
           const NumberPadHapticFeedbackSetting(
             enableBorderRadius: true,
+          ),
+          SettingsContainerSwitch(
+            enableBorderRadius: true,
+            title: "Automatic Decimal Addition",
+            description: "Shift digits from the decimal place (e.g. 123 → 1.23)",
+            icon: appStateSettings["outlinedIcons"]
+                ? Icons.onetwothree_outlined
+                : Icons.onetwothree_rounded,
+            initialValue: appStateSettings["autoDecimalAmount"] ?? false,
+            onSwitched: (value) async {
+              await updateSettings("autoDecimalAmount", value,
+                  updateGlobalState: false);
+            },
           ),
           const HorizontalBreak(),
           const SizedBox(height: 10),

@@ -122,11 +122,18 @@ void _registerMainIsolatePingPort() {
         }
         try {
           final forwardedEvent = ServiceNotificationEvent(
-            packageName: message['packageName']?.toString(),
-            title: message['title']?.toString(),
-            content: message['content']?.toString(),
+            id: 0,
+            packageName: message['packageName']?.toString() ?? '',
+            title: message['title']?.toString() ?? '',
+            content: message['content']?.toString() ?? '',
             hasRemoved: message['hasRemoved'] == true,
             onGoing: message['onGoing'] == true,
+            canReply: false,
+            haveExtraPicture: false,
+            timestamp: DateTime.now().millisecondsSinceEpoch,
+            appIcon: null,
+            extrasPicture: null,
+            largeIcon: null,
           );
           onNotification(forwardedEvent);
         } catch (e) {
@@ -348,11 +355,18 @@ Future<int> drainNativeQueuedNotifications() async {
           ? DateTime.fromMillisecondsSinceEpoch(tsMs)
           : null;
       final event = ServiceNotificationEvent(
-        packageName: item['packageName']?.toString(),
-        title: item['title']?.toString(),
-        content: item['content']?.toString(),
+        id: 0,
+        packageName: item['packageName']?.toString() ?? '',
+        title: item['title']?.toString() ?? '',
+        content: item['content']?.toString() ?? '',
         hasRemoved: false,
         onGoing: false,
+        canReply: false,
+        haveExtraPicture: false,
+        timestamp: tsMs ?? DateTime.now().millisecondsSinceEpoch,
+        appIcon: null,
+        extrasPicture: null,
+        largeIcon: null,
       );
       await onNotification(event, overrideTimestamp: overrideTs);
       processedCount++;
@@ -935,7 +949,7 @@ onNotification(
     _recentRawEventSignatures[rawSig] = now;
 
     // 2. App-specific package name filtering (if configured) and default non-financial app block
-    String? pkg = event.packageName?.trim().toLowerCase();
+    String pkg = event.packageName.trim().toLowerCase();
     String? allowedPackagesString = appStateSettings["notificationAllowedPackages"]?.toString().trim();
 
     if (isNonFinancialPackageByDefault(pkg, allowedPackagesString: allowedPackagesString)) {
@@ -948,7 +962,7 @@ onNotification(
           .map((e) => e.trim().toLowerCase())
           .where((e) => e.isNotEmpty)
           .toList();
-      if (allowedList.isNotEmpty && pkg != null && !allowedList.any((allowed) => pkg.contains(allowed))) {
+      if (allowedList.isNotEmpty && !allowedList.any((allowed) => pkg.contains(allowed))) {
         // Ignore notification from unselected packages
         return;
       }
@@ -1013,10 +1027,10 @@ Future<void> _showBackgroundInsertedNotification({
     String payload = transactionPk != null ? "openTransaction?transactionPk=$transactionPk" : "transactions";
 
     await flutterLocalNotificationsPlugin.show(
-      notificationId,
-      isIncome ? "Auto-Recorded Income" : "Auto-Recorded Transaction",
-      "$title · ${amount.abs().toStringAsFixed(2)}",
-      notificationDetails,
+      id: notificationId,
+      title: isIncome ? "Auto-Recorded Income" : "Auto-Recorded Transaction",
+      body: "$title · ${amount.abs().toStringAsFixed(2)}",
+      notificationDetails: notificationDetails,
       payload: payload,
     );
   } catch (e) {

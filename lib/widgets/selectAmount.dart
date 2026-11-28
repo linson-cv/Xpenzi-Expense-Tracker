@@ -303,6 +303,31 @@ class _SelectAmountState extends State<SelectAmount> {
       }
     }
     // bottomSheetControllerGlobal.snapToExtent(0);
+    if (appStateSettings["autoDecimalAmount"] == true &&
+        !includesOperations(amount, false) &&
+        !includesOperations(input, true) &&
+        RegExp(r'^[0-9]+$').hasMatch(input)) {
+      final int decimals = getDecimals(listen: false);
+      if (decimals > 0) {
+        final String currentDigits = amount.replaceAll(".", "");
+        final String combinedDigits = (currentDigits + input).replaceFirst(RegExp(r'^0+'), '');
+        if (combinedDigits.isEmpty) {
+          setState(() {
+            amount = "";
+          });
+        } else {
+          final String padded = combinedDigits.padLeft(decimals + 1, '0');
+          final int splitIdx = padded.length - decimals;
+          setState(() {
+            amount = "${padded.substring(0, splitIdx)}.${padded.substring(splitIdx)}";
+          });
+        }
+        widget.setSelectedAmount(double.tryParse(amount) ?? 0, amount);
+        bottomSheetControllerGlobal.reMeasure();
+        return;
+      }
+    }
+
     String amountClone = amount;
     if (input == "." &&
         !decimalCheck(operationsWithSpaces("$amountClone."))) {
@@ -363,6 +388,36 @@ class _SelectAmountState extends State<SelectAmount> {
       HapticFeedback.mediumImpact();
     }
     // bottomSheetControllerGlobal.snapToExtent(0);
+    if (appStateSettings["autoDecimalAmount"] == true &&
+        !includesOperations(amount, false) &&
+        amount.isNotEmpty) {
+      final int decimals = getDecimals(listen: false);
+      if (decimals > 0) {
+        final String digits = amount.replaceAll(".", "");
+        if (digits.length <= 1) {
+          setState(() {
+            amount = "";
+          });
+        } else {
+          final String trimmed =
+              digits.substring(0, digits.length - 1).replaceFirst(RegExp(r'^0+'), '');
+          if (trimmed.isEmpty) {
+            setState(() {
+              amount = "";
+            });
+          } else {
+            final String padded = trimmed.padLeft(decimals + 1, '0');
+            final int splitIdx = padded.length - decimals;
+            setState(() {
+              amount = "${padded.substring(0, splitIdx)}.${padded.substring(splitIdx)}";
+            });
+          }
+        }
+        widget.setSelectedAmount(double.tryParse(amount) ?? 0, amount);
+        bottomSheetControllerGlobal.reMeasure();
+        return;
+      }
+    }
     setState(() {
       if (amount.isNotEmpty) {
         amount = amount.substring(0, amount.length - 1);
@@ -1478,6 +1533,7 @@ class _SelectAmountValueState extends State<SelectAmountValue> {
     }
 
     if (input == "." && widget.enableDecimal == false) return;
+
     String amountClone = amount;
     if (input == "." && amount.contains(".")) {
     } else {

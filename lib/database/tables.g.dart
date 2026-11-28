@@ -7768,6 +7768,21 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
   late final $TagsTable tags = $TagsTable(this);
   late final $TransactionToTagLinksTable transactionToTagLinks =
       $TransactionToTagLinksTable(this);
+  late final Index transactionsWalletDateTotals = Index(
+      'transactions_wallet_date_totals',
+      'CREATE INDEX transactions_wallet_date_totals ON transactions (wallet_fk, date_created, paid, amount, category_fk, sub_category_fk, income, type, skip_paid, objective_fk, objective_loan_fk, shared_reference_budget_pk, transaction_pk)');
+  late final Index transactionsDateWalletTotals = Index(
+      'transactions_date_wallet_totals',
+      'CREATE INDEX transactions_date_wallet_totals ON transactions (date_created, wallet_fk, paid, amount, category_fk, sub_category_fk, income, type, skip_paid, objective_fk, objective_loan_fk, shared_reference_budget_pk, transaction_pk)');
+  late final Index transactionsCategoryDate = Index(
+      'transactions_category_date',
+      'CREATE INDEX transactions_category_date ON transactions (category_fk, date_created)');
+  late final Index transactionsSubcategoryDate = Index(
+      'transactions_subcategory_date',
+      'CREATE INDEX transactions_subcategory_date ON transactions (sub_category_fk, date_created)');
+  late final Index transactionsDateTimeModified = Index(
+      'transactions_date_time_modified',
+      'CREATE INDEX transactions_date_time_modified ON transactions (date_time_modified)');
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7784,7 +7799,12 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
         scannerTemplates,
         deleteLogs,
         tags,
-        transactionToTagLinks
+        transactionToTagLinks,
+        transactionsWalletDateTotals,
+        transactionsDateWalletTotals,
+        transactionsCategoryDate,
+        transactionsSubcategoryDate,
+        transactionsDateTimeModified
       ];
 }
 

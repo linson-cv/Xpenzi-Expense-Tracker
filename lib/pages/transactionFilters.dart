@@ -599,6 +599,64 @@ class HighlightStringInList extends TextEditingController {
   }
 }
 
+class _FilterSectionCard extends StatelessWidget {
+  const _FilterSectionCard({
+    required this.title,
+    required this.icon,
+    required this.children,
+  });
+
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 10),
+      padding: const EdgeInsetsDirectional.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        color: Theme.of(context)
+            .colorScheme
+            .surfaceContainerHighest
+            .withValues(alpha: 0.42),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: Theme.of(context)
+              .colorScheme
+              .outlineVariant
+              .withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 8),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                TextFont(
+                  text: title,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  textColor: Theme.of(context).colorScheme.primary,
+                ),
+              ],
+            ),
+          ),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
 class TransactionFiltersSelection extends StatefulWidget {
   const TransactionFiltersSelection(
       {required this.searchFilters,
@@ -639,55 +697,64 @@ class _TransactionFiltersSelectionState
   Widget build(BuildContext context) {
     return Column(
       children: [
-        SelectCategory(
-          horizontalList: true,
-          showSelectedAllCategoriesIfNoneSelected: true,
-          addButton: false,
-          selectedCategories: selectedFilters.categoryPks,
-          setSelectedCategories: (List<String>? categories) async {
-            selectedFilters.categoryPks = categories ?? [];
-            if (selectedFilters.categoryPks.isEmpty) {
-              selectedFilters.subcategoryPks = [];
-            }
+        _FilterSectionCard(
+          title: "categories".tr(),
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.category_outlined
+              : Icons.category_rounded,
+          children: [
+            SelectCategory(
+              horizontalList: true,
+              showSelectedAllCategoriesIfNoneSelected: true,
+              addButton: false,
+              selectedCategories: selectedFilters.categoryPks,
+              setSelectedCategories: (List<String>? categories) async {
+                selectedFilters.categoryPks = categories ?? [];
+                if (selectedFilters.categoryPks.isEmpty) {
+                  selectedFilters.subcategoryPks = [];
+                }
 
-            // Remove any subcategories that are selected that no longer
-            // have the primary category selected
-            for (String subCategoryPk in ([
-              ...selectedFilters.subcategoryPks ?? []
-            ])) {
-              TransactionCategory subCategory =
-                  await database.getCategoryInstance(subCategoryPk);
-              if ((categories ?? []).contains(subCategory.mainCategoryPk) ==
-                  false) {
-                (selectedFilters.subcategoryPks ?? []).remove(subCategoryPk);
-              }
-            }
+                // Remove any subcategories that are selected that no longer
+                // have the primary category selected
+                for (String subCategoryPk in ([
+                  ...selectedFilters.subcategoryPks ?? []
+                ])) {
+                  TransactionCategory subCategory =
+                      await database.getCategoryInstance(subCategoryPk);
+                  if ((categories ?? []).contains(subCategory.mainCategoryPk) ==
+                      false) {
+                    (selectedFilters.subcategoryPks ?? [])
+                        .remove(subCategoryPk);
+                  }
+                }
 
-            setSearchFilters();
-          },
-        ),
-        SelectCategory(
-          horizontalList: true,
-          showSelectedAllCategoriesIfNoneSelected: true,
-          addButton: false,
-          selectedCategories: selectedFilters.subcategoryPks,
-          setSelectedCategories: (List<String>? categories) {
-            selectedFilters.subcategoryPks = categories ?? [];
-            setSearchFilters();
-          },
-          mainCategoryPks: selectedFilters.categoryPks,
-          forceSelectAllToFalse: selectedFilters.subcategoryPks == null,
-          header: [
-            SelectedCategoryHorizontalExtraButton(
-              label: "none".tr(),
-              onTap: () {
-                selectedFilters.subcategoryPks = null;
                 setSearchFilters();
               },
-              isOutlined: selectedFilters.subcategoryPks == null,
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.block_outlined
-                  : Icons.block_rounded,
+            ),
+            SelectCategory(
+              horizontalList: true,
+              showSelectedAllCategoriesIfNoneSelected: true,
+              addButton: false,
+              selectedCategories: selectedFilters.subcategoryPks,
+              setSelectedCategories: (List<String>? categories) {
+                selectedFilters.subcategoryPks = categories ?? [];
+                setSearchFilters();
+              },
+              mainCategoryPks: selectedFilters.categoryPks,
+              forceSelectAllToFalse: selectedFilters.subcategoryPks == null,
+              header: [
+                SelectedCategoryHorizontalExtraButton(
+                  label: "none".tr(),
+                  onTap: () {
+                    selectedFilters.subcategoryPks = null;
+                    setSearchFilters();
+                  },
+                  isOutlined: selectedFilters.subcategoryPks == null,
+                  icon: appStateSettings["outlinedIcons"]
+                      ? Icons.block_outlined
+                      : Icons.block_rounded,
+                ),
+              ],
             ),
           ],
         ),
@@ -711,221 +778,213 @@ class _TransactionFiltersSelectionState
                   selectedFilters.amountRange?.start == rangeLimit.start) {
                 selectedFilters.amountRange = null;
               }
-              return AmountRangeSlider(
-                rangeLimit: rangeLimit,
-                initialRange: selectedFilters.amountRange,
-                onChange: (RangeValues rangeValue) {
-                  if (rangeLimit == rangeValue) {
-                    selectedFilters.amountRange = null;
-                  } else {
-                    selectedFilters.amountRange = rangeValue;
-                  }
-                },
+              return _FilterSectionCard(
+                title: "amount".tr(),
+                icon: appStateSettings["outlinedIcons"]
+                    ? Icons.tune_outlined
+                    : Icons.tune_rounded,
+                children: [
+                  AmountRangeSlider(
+                    rangeLimit: rangeLimit,
+                    initialRange: selectedFilters.amountRange,
+                    onChange: (RangeValues rangeValue) {
+                      if (rangeLimit == rangeValue) {
+                        selectedFilters.amountRange = null;
+                      } else {
+                        selectedFilters.amountRange = rangeValue;
+                      }
+                    },
+                  ),
+                ],
               );
             }
             return const SizedBox.shrink();
           }),
         ),
-        const SizedBox(height: 10),
-        SelectChips(
-          items: ExpenseIncome.values,
-          getLabel: (ExpenseIncome item) {
-            return item == ExpenseIncome.expense
-                ? "expense".tr()
-                : item == ExpenseIncome.income
-                    ? "income".tr()
-                    : "";
-          },
-          getCustomBorderColor: (ExpenseIncome item) {
-            Color? customBorderColor;
-            if (item == ExpenseIncome.expense) {
-              customBorderColor = getColor(context, "expenseAmount");
-            } else if (item == ExpenseIncome.income) {
-              customBorderColor = getColor(context, "incomeAmount");
-            }
-            if (customBorderColor == null) return null;
-            return dynamicPastel(
-              context,
-              lightenPastel(customBorderColor, amount: 0.3),
-              amount: 0.4,
-            );
-          },
-          onSelected: (ExpenseIncome item) {
-            if (selectedFilters.expenseIncome.contains(item)) {
-              selectedFilters.expenseIncome.remove(item);
-            } else {
-              selectedFilters.expenseIncome.add(item);
-            }
-            setSearchFilters();
-          },
-          getSelected: (ExpenseIncome item) {
-            return selectedFilters.expenseIncome.contains(item);
-          },
-        ),
-        SelectChips(
-          items: const [null, ...TransactionSpecialType.values],
-          getLabel: (TransactionSpecialType? item) {
-            return transactionTypeDisplayToEnum[item]
-                    ?.toString()
-                    .toLowerCase()
-                    .tr() ??
-                "";
-          },
-          getCustomBorderColor: (TransactionSpecialType? item) {
-            Color? customBorderColor;
-            if (item == TransactionSpecialType.credit) {
-              customBorderColor = getColor(context, "unPaidUpcoming");
-            } else if (item == TransactionSpecialType.debt) {
-              customBorderColor = getColor(context, "unPaidOverdue");
-            }
-            if (customBorderColor == null) return null;
-            return dynamicPastel(
-              context,
-              lightenPastel(customBorderColor, amount: 0.3),
-              amount: 0.4,
-            );
-          },
-          onSelected: (TransactionSpecialType? item) {
-            if (selectedFilters.transactionTypes.contains(item)) {
-              selectedFilters.transactionTypes.remove(item);
-            } else {
-              selectedFilters.transactionTypes.add(item);
-            }
-            setSearchFilters();
-          },
-          getSelected: (TransactionSpecialType? item) {
-            return selectedFilters.transactionTypes.contains(item);
-          },
-        ),
-        SelectChips(
-          items: PaidStatus.values,
-          getLabel: (PaidStatus item) {
-            return item == PaidStatus.paid
-                ? "paid".tr()
-                : item == PaidStatus.notPaid
-                    ? "not-paid".tr()
-                    : item == PaidStatus.skipped
-                        ? "skipped".tr()
+        _FilterSectionCard(
+          title: "Type & Status",
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.swap_vert_outlined
+              : Icons.swap_vert_rounded,
+          children: [
+            SelectChips(
+              items: ExpenseIncome.values,
+              getLabel: (ExpenseIncome item) {
+                return item == ExpenseIncome.expense
+                    ? "expense".tr()
+                    : item == ExpenseIncome.income
+                        ? "income".tr()
                         : "";
-          },
-          onSelected: (PaidStatus item) {
-            if (selectedFilters.paidStatus.contains(item)) {
-              selectedFilters.paidStatus.remove(item);
-            } else {
-              selectedFilters.paidStatus.add(item);
-            }
-            setSearchFilters();
-          },
-          getSelected: (PaidStatus item) {
-            return selectedFilters.paidStatus.contains(item);
-          },
-        ),
-        if (appStateSettings["showMethodAdded"] == true)
-          StreamBuilder<List<MethodAdded?>>(
-            stream: database.watchAllDistinctMethodAdded(),
-            builder: (context, snapshot) {
-              if (snapshot.data == null || (snapshot.data?.length ?? 0) <= 1) {
-                return const SizedBox.shrink();
-              }
-              List<MethodAdded?> possibleMethodAdded = snapshot.data ?? [];
-              return SelectChips(
-                items: possibleMethodAdded,
-                getLabel: (MethodAdded? item) {
-                  return item?.name.capitalizeFirst ?? "default".tr();
-                },
-                onSelected: (MethodAdded? item) {
-                  if (selectedFilters.methodAdded.contains(item)) {
-                    selectedFilters.methodAdded.remove(item);
-                  } else {
-                    selectedFilters.methodAdded.add(item);
+              },
+              getCustomBorderColor: (ExpenseIncome item) {
+                Color? customBorderColor;
+                if (item == ExpenseIncome.expense) {
+                  customBorderColor = getColor(context, "expenseAmount");
+                } else if (item == ExpenseIncome.income) {
+                  customBorderColor = getColor(context, "incomeAmount");
+                }
+                if (customBorderColor == null) return null;
+                return dynamicPastel(
+                  context,
+                  lightenPastel(customBorderColor, amount: 0.3),
+                  amount: 0.4,
+                );
+              },
+              onSelected: (ExpenseIncome item) {
+                if (selectedFilters.expenseIncome.contains(item)) {
+                  selectedFilters.expenseIncome.remove(item);
+                } else {
+                  selectedFilters.expenseIncome.add(item);
+                }
+                setSearchFilters();
+              },
+              getSelected: (ExpenseIncome item) {
+                return selectedFilters.expenseIncome.contains(item);
+              },
+            ),
+            SelectChips(
+              items: const [null, ...TransactionSpecialType.values],
+              getLabel: (TransactionSpecialType? item) {
+                return transactionTypeDisplayToEnum[item]
+                        ?.toString()
+                        .toLowerCase()
+                        .tr() ??
+                    "";
+              },
+              getCustomBorderColor: (TransactionSpecialType? item) {
+                Color? customBorderColor;
+                if (item == TransactionSpecialType.credit) {
+                  customBorderColor = getColor(context, "unPaidUpcoming");
+                } else if (item == TransactionSpecialType.debt) {
+                  customBorderColor = getColor(context, "unPaidOverdue");
+                }
+                if (customBorderColor == null) return null;
+                return dynamicPastel(
+                  context,
+                  lightenPastel(customBorderColor, amount: 0.3),
+                  amount: 0.4,
+                );
+              },
+              onSelected: (TransactionSpecialType? item) {
+                if (selectedFilters.transactionTypes.contains(item)) {
+                  selectedFilters.transactionTypes.remove(item);
+                } else {
+                  selectedFilters.transactionTypes.add(item);
+                }
+                setSearchFilters();
+              },
+              getSelected: (TransactionSpecialType? item) {
+                return selectedFilters.transactionTypes.contains(item);
+              },
+            ),
+            SelectChips(
+              items: PaidStatus.values,
+              getLabel: (PaidStatus item) {
+                return item == PaidStatus.paid
+                    ? "paid".tr()
+                    : item == PaidStatus.notPaid
+                        ? "not-paid".tr()
+                        : item == PaidStatus.skipped
+                            ? "skipped".tr()
+                            : "";
+              },
+              onSelected: (PaidStatus item) {
+                if (selectedFilters.paidStatus.contains(item)) {
+                  selectedFilters.paidStatus.remove(item);
+                } else {
+                  selectedFilters.paidStatus.add(item);
+                }
+                setSearchFilters();
+              },
+              getSelected: (PaidStatus item) {
+                return selectedFilters.paidStatus.contains(item);
+              },
+            ),
+            if (appStateSettings["showMethodAdded"] == true)
+              StreamBuilder<List<MethodAdded?>>(
+                stream: database.watchAllDistinctMethodAdded(),
+                builder: (context, snapshot) {
+                  if (snapshot.data == null ||
+                      (snapshot.data?.length ?? 0) <= 1) {
+                    return const SizedBox.shrink();
                   }
-                  setSearchFilters();
+                  List<MethodAdded?> possibleMethodAdded = snapshot.data ?? [];
+                  return SelectChips(
+                    items: possibleMethodAdded,
+                    getLabel: (MethodAdded? item) {
+                      return item?.name.capitalizeFirst ?? "default".tr();
+                    },
+                    onSelected: (MethodAdded? item) {
+                      if (selectedFilters.methodAdded.contains(item)) {
+                        selectedFilters.methodAdded.remove(item);
+                      } else {
+                        selectedFilters.methodAdded.add(item);
+                      }
+                      setSearchFilters();
+                    },
+                    getSelected: (MethodAdded? item) {
+                      return selectedFilters.methodAdded.contains(item);
+                    },
+                  );
                 },
-                getSelected: (MethodAdded? item) {
-                  return selectedFilters.methodAdded.contains(item);
-                },
-              );
-            },
-          ),
-
-        SelectChips(
-          items: Provider.of<AllWallets>(context).list,
-          onLongPress: (TransactionWallet? item) {
-            pushRoute(
-              context,
-              AddWalletPage(
-                wallet: item,
-                routesToPopAfterDelete: RoutesToPopAfterDelete.PreventDelete,
               ),
-            );
-          },
-          getLabel: (TransactionWallet item) {
-            return getWalletStringName(Provider.of<AllWallets>(context), item);
-          },
-          onSelected: (TransactionWallet item) {
-            if (selectedFilters.walletPks.contains(item.walletPk)) {
-              selectedFilters.walletPks.remove(item.walletPk);
-            } else {
-              selectedFilters.walletPks.add(item.walletPk);
-            }
-            setSearchFilters();
-          },
-          getSelected: (TransactionWallet item) {
-            return selectedFilters.walletPks.contains(item.walletPk);
-          },
-          getCustomBorderColor: (TransactionWallet item) {
-            return dynamicPastel(
-              context,
-              lightenPastel(
-                HexColor(
-                  item.colour,
-                  defaultColor: Theme.of(context).colorScheme.primary,
-                ),
-                amount: 0.3,
-              ),
-              amount: 0.4,
-            );
-          },
+          ],
         ),
-
-        StreamBuilder<List<Budget>>(
-          stream: database.watchAllAddableBudgets(),
-          builder: (context, snapshot) {
-            if (snapshot.data != null && snapshot.data!.isEmpty) {
-              return const SizedBox.shrink();
-            }
-            if (snapshot.hasData) {
-              return Column(
-                children: [
-                  // SelectChips(
-                  //   items: <BudgetTransactionFilters>[
-                  //     BudgetTransactionFilters.addedToOtherBudget,
-                  //     ...(appStateSettings["sharedBudgets"]
-                  //         ? [BudgetTransactionFilters.sharedToOtherBudget]
-                  //         : []),
-                  //   ],
-                  //   getLabel: (BudgetTransactionFilters item) {
-                  //     return item == BudgetTransactionFilters.addedToOtherBudget
-                  //         ? "added-to-other-budgets".tr()
-                  //         : item == BudgetTransactionFilters.sharedToOtherBudget
-                  //             ? "shared-to-other-budgets".tr()
-                  //             : "";
-                  //   },
-                  //   onSelected: (BudgetTransactionFilters item) {
-                  //     if (selectedFilters.budgetTransactionFilters
-                  //         .contains(item)) {
-                  //       selectedFilters.budgetTransactionFilters.remove(item);
-                  //     } else {
-                  //       selectedFilters.budgetTransactionFilters.add(item);
-                  //     }
-                  //     setSearchFilters();
-                  //   },
-                  //   getSelected: (BudgetTransactionFilters item) {
-                  //     return selectedFilters.budgetTransactionFilters
-                  //         .contains(item);
-                  //   },
-                  // ),
-                  SelectChips(
+        _FilterSectionCard(
+          title: "Accounts, Budgets & Goals",
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.account_balance_wallet_outlined
+              : Icons.account_balance_wallet_rounded,
+          children: [
+            SelectChips(
+              items: Provider.of<AllWallets>(context).list,
+              onLongPress: (TransactionWallet? item) {
+                pushRoute(
+                  context,
+                  AddWalletPage(
+                    wallet: item,
+                    routesToPopAfterDelete:
+                        RoutesToPopAfterDelete.PreventDelete,
+                  ),
+                );
+              },
+              getLabel: (TransactionWallet item) {
+                return getWalletStringName(
+                    Provider.of<AllWallets>(context), item);
+              },
+              onSelected: (TransactionWallet item) {
+                if (selectedFilters.walletPks.contains(item.walletPk)) {
+                  selectedFilters.walletPks.remove(item.walletPk);
+                } else {
+                  selectedFilters.walletPks.add(item.walletPk);
+                }
+                setSearchFilters();
+              },
+              getSelected: (TransactionWallet item) {
+                return selectedFilters.walletPks.contains(item.walletPk);
+              },
+              getCustomBorderColor: (TransactionWallet item) {
+                return dynamicPastel(
+                  context,
+                  lightenPastel(
+                    HexColor(
+                      item.colour,
+                      defaultColor: Theme.of(context).colorScheme.primary,
+                    ),
+                    amount: 0.3,
+                  ),
+                  amount: 0.4,
+                );
+              },
+            ),
+            StreamBuilder<List<Budget>>(
+              stream: database.watchAllAddableBudgets(),
+              builder: (context, snapshot) {
+                if (snapshot.data != null && snapshot.data!.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                if (snapshot.hasData) {
+                  return SelectChips(
                     items: [null, ...snapshot.data!],
                     onLongPress: (Budget? item) {
                       pushRoute(
@@ -966,24 +1025,20 @@ class _TransactionFiltersSelectionState
                         amount: 0.4,
                       );
                     },
-                  ),
-                ],
-              );
-            } else {
-              return const SizedBox.shrink();
-            }
-          },
-        ),
-        StreamBuilder<List<Budget>>(
-          stream: database.watchAllExcludedTransactionsBudgetsInUse(),
-          builder: (context, snapshot) {
-            if (snapshot.data != null && snapshot.data!.isEmpty) {
-              return const SizedBox.shrink();
-            }
-            if (snapshot.hasData) {
-              return Column(
-                children: [
-                  SelectChips(
+                  );
+                } else {
+                  return const SizedBox.shrink();
+                }
+              },
+            ),
+            StreamBuilder<List<Budget>>(
+              stream: database.watchAllExcludedTransactionsBudgetsInUse(),
+              builder: (context, snapshot) {
+                if (snapshot.data != null && snapshot.data!.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                if (snapshot.hasData) {
+                  return SelectChips(
                     items: snapshot.data!,
                     onLongPress: (Budget? item) {
                       pushRoute(
@@ -1025,273 +1080,258 @@ class _TransactionFiltersSelectionState
                         amount: 0.4,
                       );
                     },
+                  );
+                } else {
+                  return const SizedBox.shrink();
+                }
+              },
+            ),
+            StreamBuilder<List<Objective>>(
+              stream: database.watchAllObjectives(
+                  objectiveType: ObjectiveType.goal, archivedLast: true),
+              builder: (context, snapshot) {
+                if (snapshot.data != null && snapshot.data!.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                if (snapshot.hasData) {
+                  return SelectChips(
+                    items: [null, ...snapshot.data!],
+                    onLongPress: (Objective? item) {
+                      pushRoute(
+                        context,
+                        AddObjectivePage(
+                          objective: item,
+                          routesToPopAfterDelete:
+                              RoutesToPopAfterDelete.PreventDelete,
+                        ),
+                      );
+                    },
+                    getLabel: (Objective? item) {
+                      if (item == null) return "no-goal".tr();
+                      return item.name;
+                    },
+                    onSelected: (Objective? item) {
+                      if (selectedFilters.objectivePks
+                          .contains(item?.objectivePk)) {
+                        selectedFilters.objectivePks.remove(item?.objectivePk);
+                      } else {
+                        selectedFilters.objectivePks.add(item?.objectivePk);
+                      }
+                      setSearchFilters();
+                    },
+                    getSelected: (Objective? item) {
+                      return selectedFilters.objectivePks
+                          .contains(item?.objectivePk);
+                    },
+                    getCustomBorderColor: (Objective? item) {
+                      if (item == null) return null;
+                      return dynamicPastel(
+                        context,
+                        lightenPastel(
+                          HexColor(
+                            item.colour,
+                            defaultColor: Theme.of(context).colorScheme.primary,
+                          ),
+                          amount: 0.3,
+                        ),
+                        amount: 0.4,
+                      );
+                    },
+                  );
+                } else {
+                  return const SizedBox.shrink();
+                }
+              },
+            ),
+            StreamBuilder<List<Objective>>(
+              stream: database.watchAllObjectives(
+                  objectiveType: ObjectiveType.loan, archivedLast: true),
+              builder: (context, snapshot) {
+                if (snapshot.data != null && snapshot.data!.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                if (snapshot.hasData) {
+                  return SelectChips(
+                    items: [null, ...snapshot.data!],
+                    onLongPress: (Objective? item) {
+                      pushRoute(
+                        context,
+                        AddObjectivePage(
+                          objective: item,
+                          routesToPopAfterDelete:
+                              RoutesToPopAfterDelete.PreventDelete,
+                          objectiveType: ObjectiveType.loan,
+                        ),
+                      );
+                    },
+                    getLabel: (Objective? item) {
+                      if (item == null) return "no-loan".tr();
+                      return item.name;
+                    },
+                    onSelected: (Objective? item) {
+                      if (selectedFilters.objectiveLoanPks
+                          .contains(item?.objectivePk)) {
+                        selectedFilters.objectiveLoanPks
+                            .remove(item?.objectivePk);
+                      } else {
+                        selectedFilters.objectiveLoanPks.add(item?.objectivePk);
+                      }
+                      setSearchFilters();
+                    },
+                    getSelected: (Objective? item) {
+                      return selectedFilters.objectiveLoanPks
+                          .contains(item?.objectivePk);
+                    },
+                    getCustomBorderColor: (Objective? item) {
+                      if (item == null) return null;
+                      return dynamicPastel(
+                        context,
+                        lightenPastel(
+                          HexColor(
+                            item.colour,
+                            defaultColor: Theme.of(context).colorScheme.primary,
+                          ),
+                          amount: 0.3,
+                        ),
+                        amount: 0.4,
+                      );
+                    },
+                  );
+                } else {
+                  return const SizedBox.shrink();
+                }
+              },
+            ),
+          ],
+        ),
+        _FilterSectionCard(
+          title: "Keywords",
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.text_fields_outlined
+              : Icons.text_fields_rounded,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.symmetric(horizontal: 14),
+              child: Column(
+                children: [
+                  TitleInput(
+                    maxLines: 5,
+                    resizePopupWhenChanged: false,
+                    titleInputController: titleContainsController,
+                    titleInputScrollController: titleContainsScrollController,
+                    padding: EdgeInsetsDirectional.zero,
+                    setSelectedCategory: (_) {},
+                    setSelectedSubCategory: (_) {},
+                    alsoSearchCategories: false,
+                    setSelectedTitle: (String value) {
+                      if (value.trim() == "") {
+                        selectedFilters.titleContains = null;
+                      } else {
+                        selectedFilters.titleContains = value.trim();
+                      }
+                    },
+                    showCategoryIconForRecommendedTitles: false,
+                    unfocusWhenRecommendedTapped: false,
+                    onNewRecommendedTitle: () {},
+                    onRecommendedTitleTapped:
+                        (TransactionAssociatedTitleWithCategory title) async {
+                      List<String> splitTitles = titleContainsController.text
+                          .trim()
+                          .replaceAll(", ", ",")
+                          .split(",");
+                      if (splitTitles.isEmpty) return;
+                      splitTitles.last = title.title.title;
+                      titleContainsController.text =
+                          "${splitTitles.join(", ")}, ";
+
+                      if (titleContainsController.text == "") {
+                        selectedFilters.titleContains = null;
+                      } else {
+                        selectedFilters.titleContains =
+                            titleContainsController.text.trim();
+                      }
+
+                      // Scroll to the end of the text input
+                      titleContainsController.selection =
+                          TextSelection.fromPosition(
+                        TextPosition(
+                            offset: titleContainsController.text.length),
+                      );
+                      Future.delayed(const Duration(milliseconds: 50), () {
+                        // delay cannot be zero
+                        titleContainsScrollController.animateTo(
+                          titleContainsScrollController.position.maxScrollExtent,
+                          curve: Curves.easeInOutCubicEmphasized,
+                          duration: const Duration(milliseconds: 500),
+                        );
+                      });
+                    },
+                    textToSearchFilter: (String text) {
+                      return (text.split(",").lastOrNull ?? "").trim();
+                    },
+                    getTextToExclude: (String text) {
+                      text = text.trim().replaceAll(", ", ",");
+                      return (text.split(","));
+                    },
+                    handleOnRecommendedTitleTapped: false,
+                    onSubmitted: (_) {},
+                    autoFocus: false,
+                    labelText: "${"title-contains".tr()}...",
+                  ),
+                  const SizedBox(height: 8),
+                  TextInput(
+                    maxLines: 5,
+                    padding: EdgeInsetsDirectional.zero,
+                    labelText: "${"notes-contain".tr()}...",
+                    onChanged: (value) {
+                      if (value.trim() == "") {
+                        selectedFilters.noteContains = null;
+                      } else {
+                        selectedFilters.noteContains = value.trim();
+                      }
+                    },
+                    initialValue: selectedFilters.noteContains,
+                    icon: appStateSettings["outlinedIcons"]
+                        ? Icons.sticky_note_2_outlined
+                        : Icons.sticky_note_2_rounded,
                   ),
                 ],
-              );
-            } else {
-              return const SizedBox.shrink();
-            }
-          },
-        ),
-
-        StreamBuilder<List<Objective>>(
-          stream: database.watchAllObjectives(
-              objectiveType: ObjectiveType.goal, archivedLast: true),
-          builder: (context, snapshot) {
-            if (snapshot.data != null && snapshot.data!.isEmpty) {
-              return const SizedBox.shrink();
-            }
-            if (snapshot.hasData) {
-              return SelectChips(
-                items: [null, ...snapshot.data!],
-                onLongPress: (Objective? item) {
-                  pushRoute(
-                    context,
-                    AddObjectivePage(
-                      objective: item,
-                      routesToPopAfterDelete:
-                          RoutesToPopAfterDelete.PreventDelete,
-                    ),
-                  );
-                },
-                getLabel: (Objective? item) {
-                  if (item == null) return "no-goal".tr();
-                  return item.name;
-                },
-                onSelected: (Objective? item) {
-                  if (selectedFilters.objectivePks
-                      .contains(item?.objectivePk)) {
-                    selectedFilters.objectivePks.remove(item?.objectivePk);
-                  } else {
-                    selectedFilters.objectivePks.add(item?.objectivePk);
-                  }
-                  setSearchFilters();
-                },
-                getSelected: (Objective? item) {
-                  return selectedFilters.objectivePks
-                      .contains(item?.objectivePk);
-                },
-                getCustomBorderColor: (Objective? item) {
-                  if (item == null) return null;
-                  return dynamicPastel(
-                    context,
-                    lightenPastel(
-                      HexColor(
-                        item.colour,
-                        defaultColor: Theme.of(context).colorScheme.primary,
-                      ),
-                      amount: 0.3,
-                    ),
-                    amount: 0.4,
-                  );
-                },
-              );
-            } else {
-              return const SizedBox.shrink();
-            }
-          },
-        ),
-
-        StreamBuilder<List<Objective>>(
-          stream: database.watchAllObjectives(
-              objectiveType: ObjectiveType.loan, archivedLast: true),
-          builder: (context, snapshot) {
-            if (snapshot.data != null && snapshot.data!.isEmpty) {
-              return const SizedBox.shrink();
-            }
-            if (snapshot.hasData) {
-              return SelectChips(
-                items: [null, ...snapshot.data!],
-                onLongPress: (Objective? item) {
-                  pushRoute(
-                    context,
-                    AddObjectivePage(
-                      objective: item,
-                      routesToPopAfterDelete:
-                          RoutesToPopAfterDelete.PreventDelete,
-                      objectiveType: ObjectiveType.loan,
-                    ),
-                  );
-                },
-                getLabel: (Objective? item) {
-                  if (item == null) return "no-loan".tr();
-                  return item.name;
-                },
-                onSelected: (Objective? item) {
-                  if (selectedFilters.objectiveLoanPks
-                      .contains(item?.objectivePk)) {
-                    selectedFilters.objectiveLoanPks.remove(item?.objectivePk);
-                  } else {
-                    selectedFilters.objectiveLoanPks.add(item?.objectivePk);
-                  }
-                  setSearchFilters();
-                },
-                getSelected: (Objective? item) {
-                  return selectedFilters.objectiveLoanPks
-                      .contains(item?.objectivePk);
-                },
-                getCustomBorderColor: (Objective? item) {
-                  if (item == null) return null;
-                  return dynamicPastel(
-                    context,
-                    lightenPastel(
-                      HexColor(
-                        item.colour,
-                        defaultColor: Theme.of(context).colorScheme.primary,
-                      ),
-                      amount: 0.3,
-                    ),
-                    amount: 0.4,
-                  );
-                },
-              );
-            } else {
-              return const SizedBox.shrink();
-            }
-          },
-        ),
-        // SelectChips(
-        //   items: MethodAdded.values,
-        //   getLabel: (item) {
-        //     return item == MethodAdded.csv
-        //         ? "CSV"
-        //         : item == MethodAdded.shared
-        //             ? "Shared"
-        //             : item == MethodAdded.email
-        //                 ? "Email"
-        //                 : "";
-        //   },
-        //   onSelected: (item) {
-        //     if (selectedFilters.methodAdded.contains(item)) {
-        //       selectedFilters.methodAdded.remove(item);
-        //     } else {
-        //       selectedFilters.methodAdded.add(item);
-        //     }
-        //     setSearchFilters();
-        //   },
-        //   getSelected: (item) {
-        //     return selectedFilters.methodAdded.contains(item);
-        //   },
-        // ),
-
-        const SizedBox(height: 5),
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-          child: Column(
-            children: [
-              TitleInput(
-                maxLines: 5,
-                resizePopupWhenChanged: false,
-                titleInputController: titleContainsController,
-                titleInputScrollController: titleContainsScrollController,
-                padding: EdgeInsetsDirectional.zero,
-                setSelectedCategory: (_) {},
-                setSelectedSubCategory: (_) {},
-                alsoSearchCategories: false,
-                setSelectedTitle: (String value) {
-                  if (value.trim() == "") {
-                    selectedFilters.titleContains = null;
-                  } else {
-                    selectedFilters.titleContains = value.trim();
-                  }
-                },
-                showCategoryIconForRecommendedTitles: false,
-                unfocusWhenRecommendedTapped: false,
-                onNewRecommendedTitle: () {},
-                onRecommendedTitleTapped:
-                    (TransactionAssociatedTitleWithCategory title) async {
-                  List<String> splitTitles = titleContainsController.text
-                      .trim()
-                      .replaceAll(", ", ",")
-                      .split(",");
-                  if (splitTitles.isEmpty) return;
-                  splitTitles.last = title.title.title;
-                  titleContainsController.text = "${splitTitles.join(", ")}, ";
-
-                  if (titleContainsController.text == "") {
-                    selectedFilters.titleContains = null;
-                  } else {
-                    selectedFilters.titleContains =
-                        titleContainsController.text.trim();
-                  }
-
-                  // Scroll to the end of the text input
-                  titleContainsController.selection =
-                      TextSelection.fromPosition(
-                    TextPosition(offset: titleContainsController.text.length),
-                  );
-                  Future.delayed(const Duration(milliseconds: 50), () {
-                    // delay cannot be zero
-                    titleContainsScrollController.animateTo(
-                      titleContainsScrollController.position.maxScrollExtent,
-                      curve: Curves.easeInOutCubicEmphasized,
-                      duration: const Duration(milliseconds: 500),
-                    );
-                  });
-                },
-                textToSearchFilter: (String text) {
-                  return (text.split(",").lastOrNull ?? "").trim();
-                },
-                getTextToExclude: (String text) {
-                  text = text.trim().replaceAll(", ", ",");
-                  return (text.split(","));
-                },
-                handleOnRecommendedTitleTapped: false,
-                onSubmitted: (_) {},
-                autoFocus: false,
-                labelText: "${"title-contains".tr()}...",
               ),
-              const SizedBox(height: 7),
-              TextInput(
-                maxLines: 5,
-                padding: EdgeInsetsDirectional.zero,
-                labelText: "${"notes-contain".tr()}...",
-                onChanged: (value) {
-                  if (value.trim() == "") {
-                    selectedFilters.noteContains = null;
-                  } else {
-                    selectedFilters.noteContains = value.trim();
-                  }
-                },
-                initialValue: selectedFilters.noteContains,
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.sticky_note_2_outlined
-                    : Icons.sticky_note_2_rounded,
-              )
-            ],
-          ),
+            ),
+          ],
         ),
-
         Padding(
           padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: 20, vertical: 10),
+              horizontal: 14, vertical: 8),
           child: Row(
             children: [
-              Flexible(
+              Expanded(
                 child: Button(
                   expandedLayout: true,
-                  label: "reset".tr(),
+                  label: "reset".tr().capitalizeFirst,
                   onTap: () {
+                    HapticFeedback.mediumImpact();
                     widget.clearSearchFilters();
                     popRoute(context);
                   },
-                  color: Theme.of(context).colorScheme.tertiaryContainer,
-                  textColor: Theme.of(context).colorScheme.onTertiaryContainer,
+                  color: Theme.of(context).colorScheme.secondaryContainer,
+                  textColor: Theme.of(context).colorScheme.onSecondaryContainer,
                 ),
               ),
-              const SizedBox(width: 13),
-              Flexible(
+              const SizedBox(width: 10),
+              Expanded(
                 child: Button(
                   expandedLayout: true,
-                  label: "apply".tr(),
+                  label: "apply".tr().capitalizeFirst,
                   onTap: () {
+                    HapticFeedback.mediumImpact();
                     popRoute(context);
                   },
                 ),
               ),
             ],
           ),
-        )
+        ),
       ],
     );
   }

@@ -747,7 +747,7 @@ class _CategoryIconPackGalleryPageState
 
   Widget _buildPackCard(BuildContext context, int index, Map<String, dynamic> pack) {
     final bool isSelected = selectedPackIndex == index;
-    final bool isPro = pack["isPro"] == true;
+    final bool isPro = premiumPopupEnabled && pack["isPro"] == true;
     final List<String> previewIcons = pack["previewIcons"] as List<String>;
     final List<Color> bgColors = pack["iconBgColors"] as List<Color>;
     final bool monochrome = pack["monochrome"] == true;
@@ -834,7 +834,7 @@ class _CategoryIconPackGalleryPageState
   Widget _buildShapeCard(
       BuildContext context, int index, Map<String, dynamic> shape) {
     final bool isSelected = selectedShapeIndex == index;
-    final bool isPro = shape["isPro"] == true;
+    final bool isPro = premiumPopupEnabled && shape["isPro"] == true;
     final BorderRadius borderRadius = shape["borderRadius"] as BorderRadius;
     final String shapeName = shape["name"] as String;
 

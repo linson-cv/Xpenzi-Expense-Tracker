@@ -74,13 +74,7 @@ class _AskAiBottomSheetState extends State<AskAiBottomSheet> {
     final trimmed = query.trim();
     if (trimmed.isEmpty || _isLoading) return;
 
-    if (!aiManager.isConfigured()) {
-      setState(() {
-        _errorMessage =
-            "AI is not configured. Please add an API key in AI Settings.";
-      });
-      return;
-    }
+    _focusNode.unfocus();
 
     setState(() {
       _isLoading = true;
@@ -136,7 +130,8 @@ class _AskAiBottomSheetState extends State<AskAiBottomSheet> {
         children: [
           _buildInputRow(theme),
           const SizedBox(height: 12),
-          if (!isConfigured) _buildUnconfiguredBanner(theme),
+          if (!isConfigured && _currentResult == null && !_isLoading)
+            _buildUnconfiguredBanner(theme),
           if (_currentResult == null && !_isLoading) _buildSuggestions(theme),
           if (_isLoading) _buildLoadingState(),
           if (_errorMessage != null) _buildErrorCard(theme),
@@ -151,6 +146,7 @@ class _AskAiBottomSheetState extends State<AskAiBottomSheet> {
   }
 
   Widget _buildInputRow(ThemeData theme) {
+    final bool hasText = _queryController.text.trim().isNotEmpty;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
@@ -161,8 +157,24 @@ class _AskAiBottomSheetState extends State<AskAiBottomSheet> {
               focusNode: _focusNode,
               autoFocus: true,
               labelText: "Ask anything about your spending...",
-              icon: Icons.auto_awesome_rounded,
+              icon: hasText
+                  ? (appStateSettings["outlinedIcons"]
+                      ? Icons.close_outlined
+                      : Icons.close_rounded)
+                  : Icons.auto_awesome_rounded,
+              iconOnTap: hasText
+                  ? () {
+                      _queryController.clear();
+                      setState(() {
+                        _currentResult = null;
+                        _errorMessage = null;
+                        _lastExecutedQuery = null;
+                      });
+                      _focusNode.requestFocus();
+                    }
+                  : null,
               padding: EdgeInsetsDirectional.zero,
+              onChanged: (_) => setState(() {}),
               onSubmitted: (val) => _submitQuery(val),
             ),
           ),
@@ -188,31 +200,31 @@ class _AskAiBottomSheetState extends State<AskAiBottomSheet> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: theme.colorScheme.errorContainer.withValues(alpha: 0.5),
+          color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.55),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
           children: [
-            Icon(Icons.vpn_key_rounded, color: theme.colorScheme.error),
+            Icon(Icons.bolt_rounded, color: theme.colorScheme.primary),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextFont(
-                    text: "AI Provider Not Configured",
+                    text: "Instant On-Device Search Active",
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
-                    textColor: theme.colorScheme.onErrorContainer,
+                    textColor: theme.colorScheme.onSecondaryContainer,
                   ),
                   const SizedBox(height: 2),
                   TextFont(
                     text:
-                        "Add an API key in AI Settings to enable instant natural language querying.",
+                        "Common spending questions work offline. Add an API key in AI Settings for complex queries.",
                     fontSize: 12,
-                    textColor: theme.colorScheme.onErrorContainer
+                    textColor: theme.colorScheme.onSecondaryContainer
                         .withValues(alpha: 0.8),
-                    maxLines: 2,
+                    maxLines: 3,
                   ),
                 ],
               ),

@@ -1,4 +1,13 @@
 import 'package:budget/database/tables.dart';
+export 'package:budget/database/tables.dart'
+    show
+        WalletQueries,
+        CategoryQueries,
+        BudgetQueries,
+        ObjectiveQueries,
+        TitleScannerQueries,
+        SyncSettingsQueries,
+        TransactionQueries;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 

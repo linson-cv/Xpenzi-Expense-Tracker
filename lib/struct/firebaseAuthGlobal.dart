@@ -1,7 +1,6 @@
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' hide Transaction;
 
 OAuthCredential? _credential;
@@ -44,10 +43,12 @@ Future<FirebaseFirestore?> firebaseGetDBInstance() async {
       }
       // GoogleSignInAccount? googleUser = googleUser;
 
-      GoogleSignInAuthentication? googleAuth = await googleUser?.authentication;
+      final googleAuth = googleUser?.authentication;
+      final authz = await googleUser?.authorizationClient
+          .authorizationForScopes(const ['email', 'profile']);
 
       _credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth?.accessToken,
+        accessToken: authz?.accessToken,
         idToken: googleAuth?.idToken,
       );
 

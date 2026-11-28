@@ -22,9 +22,19 @@ class ErrorLogsPage extends StatefulWidget {
 }
 
 class _ErrorLogsPageState extends State<ErrorLogsPage> {
-  final Set<int> _expandedIndices = {};
+  final Set<String> _expandedLogKeys = {};
+  final TextEditingController _searchController = TextEditingController();
   String _selectedTag = "All";
   String _searchQuery = "";
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  String _logKey(AppErrorItem log) =>
+      "${log.timestamp.microsecondsSinceEpoch}_${log.tag}_${log.error.hashCode}";
 
   void _shareAllLogs() {
     final text = exportAllLogsAsText();
@@ -125,6 +135,7 @@ class _ErrorLogsPageState extends State<ErrorLogsPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: TextField(
+              controller: _searchController,
               decoration: InputDecoration(
                 hintText: "Search errors or tags...",
                 hintStyle: TextStyle(
@@ -132,6 +143,18 @@ class _ErrorLogsPageState extends State<ErrorLogsPage> {
                   fontSize: 13,
                 ),
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        tooltip: "Clear",
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() {
+                            _searchQuery = "";
+                          });
+                        },
+                      )
+                    : null,
                 contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
                 filled: true,
                 fillColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
@@ -203,7 +226,8 @@ class _ErrorLogsPageState extends State<ErrorLogsPage> {
             separatorBuilder: (context, index) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
               final log = logs[index];
-              final isExpanded = _expandedIndices.contains(index);
+              final logKey = _logKey(log);
+              final isExpanded = _expandedLogKeys.contains(logKey);
 
               Color tagColor = Theme.of(context).colorScheme.error;
               if (log.tag.contains("Google")) {
@@ -300,9 +324,9 @@ class _ErrorLogsPageState extends State<ErrorLogsPage> {
                           onTap: () {
                             setState(() {
                               if (isExpanded) {
-                                _expandedIndices.remove(index);
+                                _expandedLogKeys.remove(logKey);
                               } else {
-                                _expandedIndices.add(index);
+                                _expandedLogKeys.add(logKey);
                               }
                             });
                           },
@@ -354,6 +378,7 @@ class _ErrorLogsPageState extends State<ErrorLogsPage> {
               );
             },
           ),
+          SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
         ],
       ],
     );

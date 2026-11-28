@@ -8,35 +8,13 @@ class OpenAiProvider extends BaseAiProvider {
   AiProviderType get providerType => AiProviderType.openAi;
 
   @override
-  List<AiModelOption> get availableModels => const [
-        AiModelOption(
-          key: "gpt-6-luna",
-          label: "GPT-6 Luna",
-          description: "Recommended: Ultra fast, cost-effective, and highly intelligent.",
-          isDefault: true,
-        ),
-        AiModelOption(
-          key: "gpt-6.1-sol",
-          label: "GPT-6.1 Sol",
-          description: "Balanced performance and reasoning for complex prompts.",
-        ),
-        AiModelOption(
-          key: "gpt-6-astra",
-          label: "GPT-6 Astra",
-          description: "Flagship high-intelligence model for deep reasoning.",
-        ),
-        AiModelOption(
-          key: "gpt-5-mini",
-          label: "GPT-5 mini",
-          description: "Fast lightweight GPT-5 generation model.",
-        ),
-      ];
+  List<AiModelOption> get availableModels => const [];
 
   String _resolveModel(String? model) {
     if (model == null ||
         model.trim().isEmpty ||
         model.trim().toLowerCase() == "default") {
-      return "gpt-6-luna";
+      return providerType.defaultModel;
     }
     return model.trim();
   }

@@ -64,7 +64,7 @@ extension AiProviderTypeExtension on AiProviderType {
   String get defaultModel {
     switch (this) {
       case AiProviderType.gemini:
-        return "gemini-3.8-flash";
+        return "gemini-4-hydrogen";
       case AiProviderType.openAi:
         return "gpt-6-luna";
       case AiProviderType.claude:

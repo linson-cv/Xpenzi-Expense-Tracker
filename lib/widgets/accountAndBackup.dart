@@ -73,8 +73,42 @@ class GoogleAuthClient extends http.BaseClient {
   }
 }
 
-signIn.GoogleSignIn? googleSignIn;
 signIn.GoogleSignInAccount? googleUser;
+bool _googleSignInInitialized = false;
+List<String> _activeGoogleScopes = const [
+  "https://www.googleapis.com/auth/userinfo.profile",
+  "https://www.googleapis.com/auth/userinfo.email",
+  drive.DriveApi.driveAppdataScope,
+];
+
+Future<void> _ensureGoogleSignInInitialized() async {
+  if (_googleSignInInitialized) return;
+  await signIn.GoogleSignIn.instance.initialize(
+    clientId: getPlatform() == PlatformOS.isIOS
+        ? DefaultFirebaseOptions.currentPlatform.iosClientId
+        : null,
+    serverClientId: getPlatform() == PlatformOS.isIOS
+        ? null
+        : "958951838080-b3309j66p79itvlf2b2u83945ce812t8.apps.googleusercontent.com",
+  );
+  _googleSignInInitialized = true;
+}
+
+Future<Map<String, String>> getGoogleAuthHeaders({List<String>? scopes}) async {
+  final user = googleUser;
+  if (user == null) {
+    throw Exception("Not signed in to Google.");
+  }
+  final targetScopes = scopes ?? _activeGoogleScopes;
+  final headers = await user.authorizationClient.authorizationHeaders(
+    targetScopes,
+    promptIfNecessary: true,
+  );
+  if (headers == null) {
+    throw Exception("Failed to obtain Google authorization headers.");
+  }
+  return headers;
+}
 
 Future<bool> signInGoogle(
     {BuildContext? context,
@@ -92,32 +126,14 @@ Future<bool> signInGoogle(
         googleUser != null &&
         !(await testIfHasGmailAccess())) {
       await signOutGoogle();
-      googleSignIn = null;
-      settingsPageStateKey.currentState?.refreshState();
+      refreshUIAfterLoginChange();
     } else if (googleUser == null) {
-      googleSignIn = null;
-      settingsPageStateKey.currentState?.refreshState();
+      refreshUIAfterLoginChange();
     }
-    //Check connection
-    // isConnected = await checkConnection().timeout(Duration(milliseconds: 2500),
-    //     onTimeout: () {
-    //   throw ("There was an error checking your connection");
-    // });
-    // if (isConnected == false) {
-    //   if (context != null) {
-    //     openSnackbar(context, "Could not connect to network",
-    //         backgroundColor: lightenPastel(Theme.of(context).colorScheme.error,
-    //             amount: 0.6));
-    //   }
-    //   return false;
-    // }
 
     if (waitForCompletion == true && context != null) openLoadingPopup(context);
     if (googleUser == null) {
       List<String> scopes = [
-        // See https://github.com/flutter/flutter/issues/155490 and https://github.com/flutter/flutter/issues/155429
-        // Once an account is logged in with these scopes, they are not needed
-        // So we will keep these to apply for all users to prevent errors, especially on silent sign in
         "https://www.googleapis.com/auth/userinfo.profile",
         "https://www.googleapis.com/auth/userinfo.email",
         drive.DriveApi.driveAppdataScope,
@@ -127,39 +143,33 @@ Future<bool> signInGoogle(
         ...(gMailPermissions == true
             ? [
                 gMail.GmailApi.gmailReadonlyScope,
-                gMail.GmailApi
-                    .gmailModifyScope //We do this so the emails can be marked read
+                gMail.GmailApi.gmailModifyScope,
               ]
             : [])
       ];
-      googleSignIn = getPlatform() == PlatformOS.isIOS
-          ? signIn.GoogleSignIn(
-              clientId: DefaultFirebaseOptions.currentPlatform.iosClientId,
-              scopes: scopes)
-          : signIn.GoogleSignIn(
-              serverClientId:
-                  "958951838080-b3309j66p79itvlf2b2u83945ce812t8.apps.googleusercontent.com",
-              scopes: scopes,
-            );
-      // googleSignIn?.currentUser?.clearAuthCache();
+      _activeGoogleScopes = scopes;
+      await _ensureGoogleSignInInitialized();
 
-      final signIn.GoogleSignInAccount? account = silentSignIn == true
-          ?
-          // kIsWeb
-          //     ? await googleSignIn?.signInSilently()
-          // Google Sign-in silent on web no longer gives access to the scopes
-          // https://pub.dev/packages/google_sign_in_web#differences-between-google-identity-services-sdk-and-google-sign-in-for-web-sdk
-          // await googleSignIn?.signInSilently().then((value) async {
-          //     return await googleSignIn?.signIn();
-          //   })
-          // Currently we do not use silent sign in anymore, as it does not allow any access
-          // to GDrive or other tools, so there is no point to get the username/email form silent
-          kIsWeb
-              ? await googleSignIn?.signIn()
-              : await googleSignIn?.signInSilently()
-          : await googleSignIn?.signIn();
+      signIn.GoogleSignInAccount? account;
+      if (silentSignIn == true && !kIsWeb) {
+        account = await signIn.GoogleSignIn.instance
+            .attemptLightweightAuthentication();
+      } else {
+        try {
+          account = await signIn.GoogleSignIn.instance.authenticate();
+        } on signIn.GoogleSignInException catch (e) {
+          if (e.code == signIn.GoogleSignInExceptionCode.canceled) {
+            account = null;
+          } else {
+            rethrow;
+          }
+        }
+      }
 
       if (account != null) {
+        if (silentSignIn != true) {
+          await account.authorizationClient.authorizeScopes(scopes);
+        }
         googleUser = account;
         await updateSettings("currentUserEmail", googleUser?.email ?? "",
             updateGlobalState: false);
@@ -190,7 +200,7 @@ Future<bool> signInGoogle(
       "Google Sign-In",
       e,
       stackTrace: stack,
-      extraInfo: "Scopes: ${googleSignIn?.scopes} | Platform: ${getPlatform()}",
+      extraInfo: "Scopes: $_activeGoogleScopes | Platform: ${getPlatform()}",
     );
     if (waitForCompletion == true && context != null) popRoute(context);
     BuildContext? currentContext = context ?? navigatorKey.currentContext;
@@ -243,7 +253,7 @@ void refreshUIAfterLoginChange() {
 Future<bool> testIfHasGmailAccess() async {
   print("TESTING GMAIL");
   try {
-    final authHeaders = await googleUser!.authHeaders;
+    final authHeaders = await getGoogleAuthHeaders();
     final authenticateClient = GoogleAuthClient(authHeaders);
     gMail.GmailApi gmailApi = gMail.GmailApi(authenticateClient);
     gMail.ListMessagesResponse results = await gmailApi.users.messages
@@ -257,7 +267,10 @@ Future<bool> testIfHasGmailAccess() async {
 }
 
 Future<bool> signOutGoogle() async {
-  await googleSignIn?.signOut();
+  try {
+    await _ensureGoogleSignInInitialized();
+    await signIn.GoogleSignIn.instance.signOut();
+  } catch (_) {}
   googleUser = null;
   await updateSettings("currentUserEmail", "", updateGlobalState: false);
   await updateSettings("hasSignedIn", false, updateGlobalState: false);
@@ -328,7 +341,7 @@ Future<bool> signInAndSync(BuildContext context,
       "Sync Data After Login",
       e,
       stackTrace: stack,
-      extraInfo: "User: ${googleUser?.email} | Scopes: ${googleSignIn?.scopes}",
+      extraInfo: "User: ${googleUser?.email} | Scopes: $_activeGoogleScopes",
     );
     loadingIndeterminateKey.currentState?.setVisibility(false);
     return false;
@@ -482,7 +495,7 @@ Future<void> createBackup(
 
     DBFileInfo currentDBFileInfo = await getCurrentDBFileInfo();
 
-    final authHeaders = await googleUser!.authHeaders;
+    final authHeaders = await getGoogleAuthHeaders();
     final authenticateClient = GoogleAuthClient(authHeaders);
     final driveApi = drive.DriveApi(authenticateClient);
 
@@ -556,7 +569,7 @@ Future<void> deleteRecentBackups(context, amountToKeep,
       return;
     }
 
-    final authHeaders = await googleUser!.authHeaders;
+    final authHeaders = await getGoogleAuthHeaders();
     final authenticateClient = GoogleAuthClient(authHeaders);
     final driveApi = drive.DriveApi(authenticateClient);
 
@@ -860,7 +873,7 @@ class GoogleAccountLoginButtonState extends State<GoogleAccountLoginButton> {
 
 Future<(drive.DriveApi? driveApi, List<drive.File>?)> getDriveFiles() async {
   try {
-    final authHeaders = await googleUser!.authHeaders;
+    final authHeaders = await getGoogleAuthHeaders();
     final authenticateClient = GoogleAuthClient(authHeaders);
     drive.DriveApi driveApi = drive.DriveApi(authenticateClient);
 

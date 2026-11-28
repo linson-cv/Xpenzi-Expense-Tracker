@@ -8,30 +8,13 @@ class ClaudeProvider extends BaseAiProvider {
   AiProviderType get providerType => AiProviderType.claude;
 
   @override
-  List<AiModelOption> get availableModels => const [
-        AiModelOption(
-          key: "claude-haiku-5-5",
-          label: "Claude Haiku 5.5",
-          description: "Recommended: Lightning-fast speed, low latency, and highly accurate.",
-          isDefault: true,
-        ),
-        AiModelOption(
-          key: "claude-sonnet-5-5",
-          label: "Claude Sonnet 5.5",
-          description: "Balanced speed and intelligence for receipts and financial data.",
-        ),
-        AiModelOption(
-          key: "claude-opus-5-5",
-          label: "Claude Opus 5.5",
-          description: "Maximum reasoning capability for complex tasks.",
-        ),
-      ];
+  List<AiModelOption> get availableModels => const [];
 
   String _resolveModel(String? model) {
     if (model == null ||
         model.trim().isEmpty ||
         model.trim().toLowerCase() == "default") {
-      return "claude-haiku-5-5";
+      return providerType.defaultModel;
     }
     return model.trim();
   }
@@ -204,6 +187,7 @@ Do not include explanations or markdown fences.
         body: jsonEncode({
           "model": targetModel,
           "max_tokens": 150,
+          "temperature": 0.0,
           "system": systemPrompt,
           "messages": [
             {"role": "user", "content": title}

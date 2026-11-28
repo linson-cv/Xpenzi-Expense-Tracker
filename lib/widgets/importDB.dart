@@ -10,12 +10,11 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
-import 'dart:io';
 
 Future<String?> importDBFileFromDevice(BuildContext context) async {
   // Avoid using a file filter: PlatformException(FilePicker, Unsupported filter....
-  FilePickerResult? result = await FilePicker.platform.pickFiles();
-  if (result == null) {
+  final List<PlatformFile> files = await FilePicker.pickFiles();
+  if (files.isEmpty) {
     openSnackbar(SnackbarMessage(
       title: "error-importing".tr(),
       description: "no-file-selected".tr(),
@@ -26,7 +25,8 @@ Future<String?> importDBFileFromDevice(BuildContext context) async {
     return null;
   }
 
-  String fileName = result.files.single.name;
+  final PlatformFile pickedFile = files.single;
+  String fileName = pickedFile.name;
   if (fileName.endsWith('.sql') == false &&
       fileName.endsWith('.sqlite') == false) {
     openSnackbar(SnackbarMessage(
@@ -40,23 +40,12 @@ Future<String?> importDBFileFromDevice(BuildContext context) async {
 
   await cancelAndPreventSyncOperation();
 
-  Uint8List fileBytes;
-  if (kIsWeb) {
-    fileBytes = result.files.single.bytes!;
-  } else if (result.files.single.path != null &&
-      result.files.single.path!.isNotEmpty) {
-    File file = File(result.files.single.path!);
-    fileBytes = await file.readAsBytes();
-  } else if (result.files.single.bytes != null) {
-    fileBytes = result.files.single.bytes!;
-  } else {
-    throw Exception("Could not read selected backup file.");
-  }
+  final Uint8List fileBytes = await pickedFile.readAsBytes();
   await overwriteDefaultDB(fileBytes);
   await resetLanguageToSystem(context);
   await updateSettings("databaseJustImported", true,
       pagesNeedingRefresh: [], updateGlobalState: false);
-  return result.files.single.name;
+  return pickedFile.name;
 }
 
 Future importDB(BuildContext context, {ignoreOverwriteWarning = false}) async {

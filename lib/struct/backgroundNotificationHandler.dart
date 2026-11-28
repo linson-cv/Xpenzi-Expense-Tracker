@@ -81,7 +81,7 @@ class BackgroundNotificationTaskHandler extends TaskHandler {
   }
 
   @override
-  Future<void> onDestroy(DateTime timestamp) async {
+  Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
     try {
       print("[BackgroundService] Destroying background service");
       await _notifSub?.cancel();
@@ -135,7 +135,7 @@ class BackgroundNotificationTaskHandler extends TaskHandler {
             AndroidInitializationSettings('notification_icon_android2');
         const InitializationSettings initializationSettings =
             InitializationSettings(android: initializationSettingsAndroid);
-        await _bgLocalNotifications?.initialize(initializationSettings);
+        await _bgLocalNotifications?.initialize(settings: initializationSettings);
       }
     } catch (e, stack) {
       print("[BackgroundService] Error initializing lightweight resources: $e\n$stack");
@@ -255,7 +255,7 @@ class BackgroundNotificationTaskHandler extends TaskHandler {
         return;
       }
 
-      final String? pkg = event.packageName?.trim().toLowerCase();
+      final String pkg = event.packageName.trim().toLowerCase();
       final Map<String, dynamic> settingsMap = await _loadUserSettingsMap();
       if (settingsMap["notificationScanning"] == false) return;
 
@@ -273,7 +273,6 @@ class BackgroundNotificationTaskHandler extends TaskHandler {
             .where((e) => e.isNotEmpty)
             .toList();
         if (allowedList.isNotEmpty &&
-            pkg != null &&
             !allowedList.any((allowed) => pkg.contains(allowed))) {
           return;
         }
@@ -667,10 +666,10 @@ class BackgroundNotificationTaskHandler extends TaskHandler {
           : "transactions";
 
       await _bgLocalNotifications?.show(
-        notificationId,
-        isIncome ? "Auto-Recorded Income" : "Auto-Recorded Transaction",
-        "$title · ${amount.toStringAsFixed(2)}",
-        notificationDetails,
+        id: notificationId,
+        title: isIncome ? "Auto-Recorded Income" : "Auto-Recorded Transaction",
+        body: "$title · ${amount.toStringAsFixed(2)}",
+        notificationDetails: notificationDetails,
         payload: payload,
       );
     } catch (e) {
