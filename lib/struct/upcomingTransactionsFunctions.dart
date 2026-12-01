@@ -18,9 +18,10 @@ import 'package:flutter/material.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:provider/provider.dart';
 
-Future createNewSubscriptionTransaction(
+Future<Transaction?> createNewSubscriptionTransaction(
     BuildContext context, Transaction transaction,
-    {String? closelyRelatedPairedTransactionFk}) async {
+    {String? closelyRelatedPairedTransactionFk,
+    bool showSnackbar = true}) async {
   if (transaction.createdAnotherFutureTransaction == false) {
     if (transaction.type == TransactionSpecialType.subscription ||
         transaction.type == TransactionSpecialType.repetitive) {
@@ -59,7 +60,7 @@ Future createNewSubscriptionTransaction(
                 : Icons.event_available_rounded,
           ),
         );
-        return;
+        return null;
       }
 
       //Goal reached
@@ -93,7 +94,7 @@ Future createNewSubscriptionTransaction(
                   : Icons.event_available_rounded,
             ),
           );
-          return;
+          return null;
         }
       }
 
@@ -107,27 +108,33 @@ Future createNewSubscriptionTransaction(
             : const Value(null),
       );
       await database.createOrUpdateTransaction(insert: false, newTransaction);
-      String transactionName = await getTransactionLabel(transaction);
-      openSnackbar(
-        SnackbarMessage(
-          title: "${transaction.income ? "deposited".tr() : "paid".tr()}: $transactionName",
-          description: "${"created-new-for".tr()} ${getWordedDateShort(newDate, lowerCaseTodayTomorrow: true)}",
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.event_repeat_outlined
-              : Icons.event_repeat_rounded,
-          onTap: () {
-            pushRoute(
-              context,
-              AddTransactionPage(
-                transaction: newTransaction,
-                routesToPopAfterDelete: RoutesToPopAfterDelete.One,
-              ),
-            );
-          },
-        ),
-      );
+      if (showSnackbar) {
+        String transactionName = await getTransactionLabel(transaction);
+        openSnackbar(
+          SnackbarMessage(
+            title:
+                "${transaction.income ? "deposited".tr() : "paid".tr()}: $transactionName",
+            description:
+                "${"created-new-for".tr()} ${getWordedDateShort(newDate, lowerCaseTodayTomorrow: true)}",
+            icon: appStateSettings["outlinedIcons"]
+                ? Icons.event_repeat_outlined
+                : Icons.event_repeat_rounded,
+            onTap: () {
+              pushRoute(
+                context,
+                AddTransactionPage(
+                  transaction: newTransaction,
+                  routesToPopAfterDelete: RoutesToPopAfterDelete.One,
+                ),
+              );
+            },
+          ),
+        );
+      }
+      return newTransaction;
     }
   }
+  return null;
 }
 
 int? countTransactionOccurrences({
@@ -211,12 +218,7 @@ String updatePredictableKey(String originalKey) {
   }
 }
 
-Future openPayPopup(
-  BuildContext context,
-  Transaction transaction, {
-  Function? runBefore,
-}) async {
-  String transactionName = await getTransactionLabel(transaction);
+String _buildRepeatsLeftLabel(Transaction transaction) {
   int? numberRepeats = transaction.createdAnotherFutureTransaction == true
       ? null
       : countTransactionOccurrences(
@@ -226,10 +228,18 @@ Future openPayPopup(
           dateCreated: transaction.dateCreated,
           endDate: transaction.endDate,
         );
-  String repeatsLeftLabel = numberRepeats == null
-      ? ""
-      : "\n× $numberRepeats ${"remain".tr()} ${"until".tr()} ${getWordedDateShort(transaction.endDate ?? DateTime.now(),
-              includeYear: transaction.endDate?.year != DateTime.now().year)}";
+  if (numberRepeats == null) return "";
+  return "\n× $numberRepeats ${"remain".tr()} ${"until".tr()} ${getWordedDateShort(transaction.endDate ?? DateTime.now(),
+          includeYear: transaction.endDate?.year != DateTime.now().year)}";
+}
+
+Future openPayPopup(
+  BuildContext context,
+  Transaction transaction, {
+  Function? runBefore,
+}) async {
+  String transactionName = await getTransactionLabel(transaction);
+  final String repeatsLeftLabel = _buildRepeatsLeftLabel(transaction);
   return await openPopup(
     context,
     icon: appStateSettings["outlinedIcons"]
@@ -241,17 +251,9 @@ Future openPayPopup(
             ? "deposit-description".tr()
             : "pay-description".tr()) +
         repeatsLeftLabel,
-    onCancelLabel: "cancel".tr().tr(),
+    onCancelLabel: "cancel".tr(),
     onCancel: () {
       popRoute(context, false);
-    },
-    onExtraLabel: "skip".tr(),
-    onExtra: () async {
-      if (runBefore != null) await runBefore();
-      popRoute(context);
-      await markAsSkipped(
-        transaction: transaction,
-      );
     },
     onSubmitLabel: transaction.income ? "deposit".tr() : "pay".tr(),
     onSubmit: () async {
@@ -281,14 +283,72 @@ Future openPayPopup(
   );
 }
 
+Future openSkipPopup(
+  BuildContext context,
+  Transaction transaction, {
+  Function? runBefore,
+}) async {
+  String transactionName = await getTransactionLabel(transaction);
+  final String repeatsLeftLabel = _buildRepeatsLeftLabel(transaction);
+  final bool isRecurring =
+      transaction.type == TransactionSpecialType.subscription ||
+          transaction.type == TransactionSpecialType.repetitive;
+  return await openPopup(
+    context,
+    icon: appStateSettings["outlinedIcons"]
+        ? Icons.skip_next_outlined
+        : Icons.skip_next_rounded,
+    title: "${"skip".tr().capitalizeFirst}?",
+    subtitle: transactionName,
+    description: (isRecurring
+            ? "Skip this scheduled occurrence without recording a payment and move to the next cycle."
+            : "Skip this scheduled occurrence without recording a payment.") +
+        repeatsLeftLabel,
+    onCancelLabel: "cancel".tr(),
+    onCancel: () {
+      popRoute(context, false);
+    },
+    onSubmitLabel: "skip".tr().capitalizeFirst,
+    onSubmit: () async {
+      if (runBefore != null) await runBefore();
+      popRoute(context);
+      await markAsSkipped(
+        transaction: transaction,
+      );
+    },
+  );
+}
+
+Future _undoScheduledAction({
+  required Transaction originalTransaction,
+  Transaction? pairedTransaction,
+  Transaction? createdNextTransaction,
+}) async {
+  if (createdNextTransaction != null) {
+    await database.deleteTransaction(createdNextTransaction.transactionPk);
+    if (createdNextTransaction.pairedTransactionFk != null) {
+      await database
+          .deleteTransaction(createdNextTransaction.pairedTransactionFk!);
+    }
+  }
+  await database.createOrUpdateTransaction(originalTransaction);
+  if (pairedTransaction != null) {
+    await database.createOrUpdateTransaction(pairedTransaction);
+  }
+  if (navigatorKey.currentContext != null) {
+    await setUpcomingNotifications(navigatorKey.currentContext!);
+  }
+}
+
 Future markAsPaid({
   required Transaction transaction,
   // Avoid infinite recursion
   bool updatingCloselyRelated = false,
 }) async {
+  Transaction? closelyRelatedTransferCorrectionTransaction;
   String? closelyRelatedPairedTransactionFk;
   if (updatingCloselyRelated == false && transaction.categoryFk == "0") {
-    Transaction? closelyRelatedTransferCorrectionTransaction = await database
+    closelyRelatedTransferCorrectionTransaction = await database
         .getCloselyRelatedBalanceCorrectionTransaction(transaction);
     if (closelyRelatedTransferCorrectionTransaction != null) {
       await markAsPaid(
@@ -307,12 +367,36 @@ Future markAsPaid({
     originalDateDue: Value(transaction.dateCreated),
   );
   await database.createOrUpdateTransaction(transactionNew);
-  await createNewSubscriptionTransaction(
+  final Transaction? createdNext = await createNewSubscriptionTransaction(
     navigatorKey.currentContext!,
     transaction,
     closelyRelatedPairedTransactionFk: closelyRelatedPairedTransactionFk,
+    showSnackbar: false,
   );
   await setUpcomingNotifications(navigatorKey.currentContext!);
+
+  if (!updatingCloselyRelated) {
+    final String transactionName = await getTransactionLabel(transaction);
+    final String actionWord =
+        transaction.income ? "deposited".tr() : "paid".tr();
+    openSnackbar(
+      SnackbarMessage(
+        title: "$actionWord: $transactionName",
+        description: createdNext != null
+            ? "${"created-new-for".tr()} ${getWordedDateShort(createdNext.dateCreated, lowerCaseTodayTomorrow: true)}"
+            : null,
+        icon: appStateSettings["outlinedIcons"]
+            ? Icons.check_circle_outlined
+            : Icons.check_circle_rounded,
+        actionLabel: "Undo",
+        onAction: () => _undoScheduledAction(
+          originalTransaction: transaction,
+          pairedTransaction: closelyRelatedTransferCorrectionTransaction,
+          createdNextTransaction: createdNext,
+        ),
+      ),
+    );
+  }
 }
 
 Future markAsSkipped({
@@ -320,9 +404,10 @@ Future markAsSkipped({
   // Avoid infinite recursion
   bool updatingCloselyRelated = false,
 }) async {
+  Transaction? closelyRelatedTransferCorrectionTransaction;
   String? closelyRelatedPairedTransactionFk;
   if (updatingCloselyRelated == false && transaction.categoryFk == "0") {
-    Transaction? closelyRelatedTransferCorrectionTransaction = await database
+    closelyRelatedTransferCorrectionTransaction = await database
         .getCloselyRelatedBalanceCorrectionTransaction(transaction);
     if (closelyRelatedTransferCorrectionTransaction != null) {
       await markAsSkipped(
@@ -339,12 +424,34 @@ Future markAsSkipped({
     createdAnotherFutureTransaction: const Value(true),
   );
   await database.createOrUpdateTransaction(transactionNew);
-  await createNewSubscriptionTransaction(
+  final Transaction? createdNext = await createNewSubscriptionTransaction(
     navigatorKey.currentContext!,
     transaction,
     closelyRelatedPairedTransactionFk: closelyRelatedPairedTransactionFk,
+    showSnackbar: false,
   );
   await setUpcomingNotifications(navigatorKey.currentContext!);
+
+  if (!updatingCloselyRelated) {
+    final String transactionName = await getTransactionLabel(transaction);
+    openSnackbar(
+      SnackbarMessage(
+        title: "${"skipped".tr()}: $transactionName",
+        description: createdNext != null
+            ? "${"created-new-for".tr()} ${getWordedDateShort(createdNext.dateCreated, lowerCaseTodayTomorrow: true)}"
+            : null,
+        icon: appStateSettings["outlinedIcons"]
+            ? Icons.skip_next_outlined
+            : Icons.skip_next_rounded,
+        actionLabel: "Undo",
+        onAction: () => _undoScheduledAction(
+          originalTransaction: transaction,
+          pairedTransaction: closelyRelatedTransferCorrectionTransaction,
+          createdNextTransaction: createdNext,
+        ),
+      ),
+    );
+  }
 }
 
 Future openPayDebtCreditPopup(

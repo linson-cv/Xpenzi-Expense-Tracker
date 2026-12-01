@@ -588,7 +588,7 @@ class _MorePagesState extends State<MorePages> {
               ),
             ),
             Builder(builder: (context) {
-              const isPremiumVisible = false;
+              const bool isPremiumVisible = !kIsWeb;
               final editKeys = orderedKeys
                   .where((k) => isPremiumVisible || k != "premium")
                   .where((k) => catalogue.containsKey(k))
@@ -629,7 +629,8 @@ class _MorePagesState extends State<MorePages> {
             // NORMAL / SEARCH MODE: 2-column card grid (Strict Sizing)
             // ────────────────────────────────────────────────────────────
             Builder(builder: (context) {
-              const isPremiumVisible = false;
+              final bool isPremiumVisible =
+                  !kIsWeb && !hidden.contains("premium");
 
               final gridCards = orderedKeys
                   .where((k) => k != "premium")
@@ -3083,8 +3084,8 @@ class DateFormatSetting extends StatelessWidget {
         await updateSettings("dateFormat", value, updateGlobalState: true);
       },
       getLabel: (item) {
-        if (item == "system") return "System Default";
-        return "$item (${DateFormat(item).format(DateTime.now())})";
+        if (item == "system") return "Default";
+        return DateFormat(item).format(DateTime.now());
       },
     );
   }

@@ -444,6 +444,7 @@ class DaySpending extends StatelessWidget {
                         budgetAmount: budgetAmount,
                         budget: budget,
                         remainingDays: remainingDays,
+                        budgetRange: budgetRange,
                       ),
                 fontSize: large ? 14 : 13,
                 textAlign: TextAlign.center,
@@ -471,6 +472,7 @@ String getAmountPerDayString(
   required double budgetAmount,
   required Budget budget,
   required int remainingDays,
+  DateTimeRange? budgetRange,
 }) {
   bool isIncomeBudget = budget.income;
   double amountPerDay = ((totalAmount - budgetAmount) / remainingDays) *
@@ -491,9 +493,18 @@ String getAmountPerDayString(
             : " / "}${convertToMoney(Provider.of<AllWallets>(context), budgetAmount)} $remainingDaysString";
   }
 
+  String pacingSuffix = "";
+  if (!isIncomeBudget && budgetAmount > 0 && budgetRange != null) {
+    final double timePercent =
+        getPercentBetweenDates(budgetRange, DateTime.now()).clamp(0.0, 100.0);
+    final double spendPercent = (totalAmount / budgetAmount) * 100;
+    pacingSuffix =
+        spendPercent <= timePercent + 2 ? " • On pace" : " • Behind pace";
+  }
+
   return "${amountPerDay < 0
           ? "saving-tracking".tr()
-          : "spending-tracking".tr()} ${convertToMoney(Provider.of<AllWallets>(context), amountPerDay.abs())}/${"day".tr()} $remainingDaysString";
+          : "spending-tracking".tr()} ${convertToMoney(Provider.of<AllWallets>(context), amountPerDay.abs())}/${"day".tr()} $remainingDaysString$pacingSuffix";
 }
 
 class AnimatedGooBackground extends StatelessWidget {

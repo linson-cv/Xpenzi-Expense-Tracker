@@ -2635,6 +2635,30 @@ extension TransactionQueries on FinanceDatabase {
         insert: false);
   }
 
+  Future<Transaction?> findRecentDuplicateTransaction({
+    required double amount,
+    required String name,
+    required bool income,
+    Duration window = const Duration(minutes: 15),
+  }) async {
+    final DateTime cutoff = DateTime.now().subtract(window);
+    final String normalizedName = name.trim().toLowerCase();
+    final List<Transaction> candidates = await (select(transactions)
+          ..where((t) =>
+              t.dateCreated.isBiggerOrEqualValue(cutoff) &
+              t.income.equals(income))
+          ..orderBy([(t) => OrderingTerm.desc(t.dateCreated)])
+          ..limit(20))
+        .get();
+    for (final Transaction t in candidates) {
+      if ((t.amount - amount).abs() < 0.001 &&
+          t.name.trim().toLowerCase() == normalizedName) {
+        return t;
+      }
+    }
+    return null;
+  }
+
   Stream<List<Budget>> watchAllExcludedTransactionsBudgetsInUse() {
     return customSelect(
       "SELECT DISTINCT budgets.* FROM transactions INNER JOIN budgets ON transactions.budget_fks_exclude LIKE '%' || budgets.budget_pk || '%'",

@@ -39,7 +39,13 @@ Future<FirebaseFirestore?> firebaseGetDBInstance() async {
   } else {
     try {
       if (googleUser == null) {
+        if (appStateSettings["hasSignedIn"] != true) {
+          return null;
+        }
         await signInGoogle(silentSignIn: true);
+      }
+      if (googleUser == null) {
+        return null;
       }
       // GoogleSignInAccount? googleUser = googleUser;
 

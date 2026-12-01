@@ -66,11 +66,26 @@ class _RecurringHubPageState extends State<RecurringHubPage>
             stream: database.watchAllUpcomingTransactions(null),
             builder: (context, snapshot) {
               List<Transaction> transactions = snapshot.data ?? [];
-              double monthlyEstimate = 0;
-              for (var t in transactions) {
-                monthlyEstimate += t.amount.abs();
-              }
-              double annualEstimate = monthlyEstimate * 12;
+              final List<Transaction> recurringTransactions = transactions
+                  .where((t) =>
+                      t.type == TransactionSpecialType.subscription ||
+                      t.type == TransactionSpecialType.repetitive)
+                  .toList();
+              final AllWallets allWallets = Provider.of<AllWallets>(context);
+              final double monthlyEstimate = (getTotalSubscriptions(
+                allWallets,
+                SelectedSubscriptionsType.monthly,
+                recurringTransactions,
+              ) as num)
+                  .toDouble()
+                  .abs();
+              final double annualEstimate = (getTotalSubscriptions(
+                allWallets,
+                SelectedSubscriptionsType.yearly,
+                recurringTransactions,
+              ) as num)
+                  .toDouble()
+                  .abs();
 
               return Container(
                 decoration: BoxDecoration(

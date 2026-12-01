@@ -314,23 +314,31 @@ late bool entireAppLoaded;
 bool runningCloudFunctions = false;
 bool errorSigningInDuringCloud = false;
 Future<bool> runAllCloudFunctions(BuildContext context,
-    {bool forceSignIn = false}) async {
+    {bool forceSignIn = false, bool isAppLaunch = false}) async {
   print("Running All Cloud Functions");
   runningCloudFunctions = true;
   errorSigningInDuringCloud = false;
   try {
     loadingIndeterminateKey.currentState?.setVisibility(true);
-    await runForceSignIn(context);
-    await syncData(context);
+    final bool allowAutoSignInOnLaunch = !isAppLaunch ||
+        forceSignIn ||
+        googleUser != null ||
+        appStateSettings["forceAutoLogin"] == true;
+    if (allowAutoSignInOnLaunch) {
+      await runForceSignIn(context);
+      await syncData(context);
+    }
     if (appStateSettings["emailScanningPullToRefresh"] ||
         entireAppLoaded == false) {
       loadingIndeterminateKey.currentState?.setVisibility(true);
       await parseEmailsInBackground(context, forceParse: true);
     }
-    loadingIndeterminateKey.currentState?.setVisibility(true);
-    await syncPendingQueueOnServer(); //sync before download
-    loadingIndeterminateKey.currentState?.setVisibility(true);
-    await getCloudBudgets();
+    if (allowAutoSignInOnLaunch) {
+      loadingIndeterminateKey.currentState?.setVisibility(true);
+      await syncPendingQueueOnServer(); //sync before download
+      loadingIndeterminateKey.currentState?.setVisibility(true);
+      await getCloudBudgets();
+    }
     loadingIndeterminateKey.currentState?.setVisibility(true);
     await createBackupInBackground(context);
     loadingIndeterminateKey.currentState?.setVisibility(true);
@@ -341,9 +349,8 @@ Future<bool> runAllCloudFunctions(BuildContext context,
     runningCloudFunctions = false;
     canSyncData = true;
     if (e is DetailedApiRequestError &&
-            e.status == 401 &&
-            forceSignIn == true ||
-        e is PlatformException) {
+        e.status == 401 &&
+        forceSignIn == true) {
       // Request had invalid authentication credentials. Try logging out and back in.
       // This stems from silent sign-in not providing the credentials for GDrive API for e.g.
       await refreshGoogleSignIn();
@@ -444,7 +451,7 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
           context: context, popRouteWithPurchase: false);
 
       if (entireAppLoaded == false) {
-        await runAllCloudFunctions(context);
+        await runAllCloudFunctions(context, isAppLaunch: true);
       }
 
       // Do this after cloud functions attempt (i.e. if user is not signed in we can show it)

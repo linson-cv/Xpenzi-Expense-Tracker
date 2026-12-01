@@ -470,6 +470,41 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
       Transaction createdTransaction = createTransaction();
 
+      if (widget.transaction == null && createdTransaction.type == null) {
+        final Transaction? recentDuplicate =
+            await database.findRecentDuplicateTransaction(
+          amount: createdTransaction.amount,
+          name: createdTransaction.name,
+          income: createdTransaction.income,
+        );
+        if (recentDuplicate != null && mounted) {
+          final String displayTitle = createdTransaction.name.trim().isNotEmpty
+              ? createdTransaction.name.trim()
+              : (selectedCategory?.name ?? "Transaction");
+          final dynamic proceed = await openPopup(
+            context,
+            icon: appStateSettings["outlinedIcons"]
+                ? Icons.warning_amber_outlined
+                : Icons.warning_amber_rounded,
+            title: "Possible Duplicate",
+            subtitle: displayTitle,
+            description:
+                "A matching transaction with the same amount and title was added within the last 15 minutes. Save anyway?",
+            onCancelLabel: "cancel".tr(),
+            onCancel: () {
+              popRoute(context, false);
+            },
+            onSubmitLabel: "Save Anyway",
+            onSubmit: () {
+              popRoute(context, true);
+            },
+          );
+          if (proceed != true) {
+            return false;
+          }
+        }
+      }
+
       if (widget.transaction != null) {
         // Only ask if changes were made that will affect other balance correction
         // set in the logic of updateCloselyRelatedBalanceTransfer
@@ -2251,6 +2286,46 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                                 if (result) popRoute(context);
                               },
                             ),
+                ),
+                AnimatedSizeSwitcher(
+                  clipBehavior: Clip.none,
+                  child: widget.transaction != null &&
+                          selectedType != null &&
+                          widget.transaction!.paid == false &&
+                          widget.transaction!.skipPaid == false &&
+                          (selectedType ==
+                                  TransactionSpecialType.subscription ||
+                              selectedType ==
+                                  TransactionSpecialType.repetitive ||
+                              selectedType == TransactionSpecialType.upcoming)
+                      ? Container(
+                          key: const ValueKey("skip_button"),
+                          padding: const EdgeInsetsDirectional.only(start: 5),
+                          child: Button(
+                            hasBottomExtraSafeArea: true,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .secondaryContainer,
+                            textColor: Theme.of(context)
+                                .colorScheme
+                                .onSecondaryContainer,
+                            label: "skip".tr().capitalizeFirst,
+                            onTap: () async {
+                              if (widget.transaction != null &&
+                                  selectedType != null) {
+                                await openSkipPopup(
+                                  context,
+                                  createTransaction(),
+                                  runBefore: () async {
+                                    await addTransaction();
+                                    popRoute(context);
+                                  },
+                                );
+                              }
+                            },
+                          ),
+                        )
+                      : const SizedBox.shrink(key: ValueKey("no_skip_button")),
                 ),
                 AnimatedSizeSwitcher(
                   clipBehavior: Clip.none,

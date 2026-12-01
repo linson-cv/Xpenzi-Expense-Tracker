@@ -1,18 +1,32 @@
 {
-  "version": "1.5.1+47",
-  "releaseName": "v1.5.1 Customization, Data Recovery, Faster DB & Search/UI Polish",
-  "releasedDate": "2026-11-28",
+  "version": "1.5.2+48",
+  "releaseName": "v1.5.2 Subscription Actions, Swipe & Undo, and Quiet Startup",
+  "releasedDate": "2026-12-01",
   "majorChanges": [],
   "notes": [
-    "🔢 Number Pad Customization: Added Automatic Decimal Addition alongside Haptic Feedback and 123/789 Number Pad order",
-    "📅 Date Format & Font Scale: Choose your preferred date format (DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD, etc.) and adjust global Font Scale (0.85x–1.30x)",
-    "✋ Left-Handed Mode: Flip the bottom navigation bar order and align floating action buttons to the left",
-    "📝 Editable Initial Input Prompts: Reorder, add, or remove fields prompted when adding a transaction and toggle auto-save",
-    "💾 Data Recovery & Local Backups: New Data Recovery hub with automatic periodic local backups, backup limits, and one-tap restore",
-    "⚡ Faster Queries & Modern Search/Filters: Added SQLite composite indexes, responsive Search & Sort controls, Material 3 Filter cards, Calendar end-of-month & tap fixes, and offline Ask AI support",
-    "✨ Polished Home Greetings & App Shortcuts: Replaced the midday chart emoji and added proper icons to Android long-press app shortcuts"
+    "🔁 Dedicated Pay & Skip Actions: Separated Skip from the Pay dialog and added quick Pay & Skip buttons on Subscription/Scheduled cards and the transaction detail bar",
+    "📆 Next Deduction Date: Subscriptions now display Next: <date> (or Due: <date> • overdue) using your chosen date format",
+    "👆 Swipe-to-Pay / Skip & Undo: Swipe right to Pay or left to Skip on Subscriptions and Scheduled lists, with an instant Undo action in the notification banner",
+    "📊 Budget Pacing & Recurring Projections: Active budgets now show On pace / Behind pace alongside daily allowance, and Recurring Hub normalizes monthly and annual estimates",
+    "🛡️ Duplicate Guard & Quick History Chips: Warns before saving a duplicate transaction within 15 minutes and adds one-tap This Month / Expense / Income / Uncategorized chips on History",
+    "📅 Compact Date Format Picker & Quiet Startup: Shortened Date Format dropdown labels to fit narrow screens cleanly and stopped unwanted Credential Manager sign-in sheets on app launch"
   ],
   "previousReleases": [
+    {
+      "version": "1.5.1+47",
+      "releaseName": "v1.5.1 Customization, Data Recovery, Faster DB & Search/UI Polish",
+      "releasedDate": "2026-11-28",
+      "majorChanges": [],
+      "notes": [
+        "🔢 Number Pad Customization: Added Automatic Decimal Addition alongside Haptic Feedback and 123/789 Number Pad order",
+        "📅 Date Format & Font Scale: Choose your preferred date format (DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD, etc.) and adjust global Font Scale (0.85x–1.30x)",
+        "✋ Left-Handed Mode: Flip the bottom navigation bar order and align floating action buttons to the left",
+        "📝 Editable Initial Input Prompts: Reorder, add, or remove fields prompted when adding a transaction and toggle auto-save",
+        "💾 Data Recovery & Local Backups: New Data Recovery hub with automatic periodic local backups, backup limits, and one-tap restore",
+        "⚡ Faster Queries & Modern Search/Filters: Added SQLite composite indexes, responsive Search & Sort controls, Material 3 Filter cards, Calendar end-of-month & tap fixes, and offline Ask AI support",
+        "✨ Polished Home Greetings & App Shortcuts: Replaced the midday chart emoji and added proper icons to Android long-press app shortcuts"
+      ]
+    },
     {
       "version": "1.4.8+45",
       "releaseName": "v1.4.8 Battery-Saver Listener, Faster Ask AI & UI Fixes",

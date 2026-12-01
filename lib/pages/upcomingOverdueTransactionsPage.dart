@@ -287,31 +287,34 @@ class UpcomingOverdueTransactionsState
                       sizeFraction: 0.7,
                       curve: Curves.easeInOut,
                       animation: animation,
-                      child: Column(
+                      child: SwipeableScheduledEntry(
                         key: ValueKey(item.transactionPk),
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const HorizontalBreak(
-                              padding: EdgeInsetsDirectional.only(
-                                  top: 4, bottom: 6)),
-                          TransactionEntry(
-                            aboveWidget: UpcomingTransactionDateHeader(
-                              selectedType: selectedType,
-                              transaction: item,
-                            ),
-                            openPage: AddTransactionPage(
-                              transaction: item,
-                              routesToPopAfterDelete:
-                                  RoutesToPopAfterDelete.One,
-                            ),
-                            transaction: item,
-                            listID: pageId,
-                          ),
-                          if (index == (snapshot.data?.length ?? 0) - 1)
+                        transaction: item,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             const HorizontalBreak(
                                 padding: EdgeInsetsDirectional.only(
                                     top: 4, bottom: 6)),
-                        ],
+                            TransactionEntry(
+                              aboveWidget: UpcomingTransactionDateHeader(
+                                selectedType: selectedType,
+                                transaction: item,
+                              ),
+                              openPage: AddTransactionPage(
+                                transaction: item,
+                                routesToPopAfterDelete:
+                                    RoutesToPopAfterDelete.One,
+                              ),
+                              transaction: item,
+                              listID: pageId,
+                            ),
+                            if (index == (snapshot.data?.length ?? 0) - 1)
+                              const HorizontalBreak(
+                                  padding: EdgeInsetsDirectional.only(
+                                      top: 4, bottom: 6)),
+                          ],
+                        ),
                       ),
                     );
                   },

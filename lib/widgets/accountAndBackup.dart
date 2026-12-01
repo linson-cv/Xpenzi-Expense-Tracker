@@ -75,6 +75,7 @@ class GoogleAuthClient extends http.BaseClient {
 
 signIn.GoogleSignInAccount? googleUser;
 bool _googleSignInInitialized = false;
+Future<bool>? _pendingSilentSignIn;
 List<String> _activeGoogleScopes = const [
   "https://www.googleapis.com/auth/userinfo.profile",
   "https://www.googleapis.com/auth/userinfo.email",
@@ -117,6 +118,41 @@ Future<bool> signInGoogle(
     bool? drivePermissionsAttachments,
     bool? silentSignIn,
     Function()? next}) async {
+  // Never prompt Credential Manager / One-Tap during background silent sign-in
+  // unless the user has explicitly signed in before.
+  if (silentSignIn == true && appStateSettings["hasSignedIn"] != true) {
+    return false;
+  }
+  if (silentSignIn == true && _pendingSilentSignIn != null) {
+    return await _pendingSilentSignIn!;
+  }
+
+  final Future<bool> run = _signInGoogleInternal(
+    context: context,
+    waitForCompletion: waitForCompletion,
+    gMailPermissions: gMailPermissions,
+    drivePermissionsAttachments: drivePermissionsAttachments,
+    silentSignIn: silentSignIn,
+    next: next,
+  );
+  if (silentSignIn == true) {
+    _pendingSilentSignIn = run;
+    try {
+      return await run;
+    } finally {
+      _pendingSilentSignIn = null;
+    }
+  }
+  return await run;
+}
+
+Future<bool> _signInGoogleInternal(
+    {BuildContext? context,
+    bool? waitForCompletion,
+    bool? gMailPermissions,
+    bool? drivePermissionsAttachments,
+    bool? silentSignIn,
+    Function()? next}) async {
   // bool isConnected = false;
   if (await checkLockedFeatureIfInDemoMode(context) == false) return false;
   if (appStateSettings["emailScanning"] == false) gMailPermissions = false;
@@ -127,7 +163,7 @@ Future<bool> signInGoogle(
         !(await testIfHasGmailAccess())) {
       await signOutGoogle();
       refreshUIAfterLoginChange();
-    } else if (googleUser == null) {
+    } else if (googleUser == null && silentSignIn != true) {
       refreshUIAfterLoginChange();
     }
 

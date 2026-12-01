@@ -1,5 +1,6 @@
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
+import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/askAiBottomSheet.dart';
@@ -42,6 +43,8 @@ class TransactionsListPageState extends State<TransactionsListPage>
   final ScrollController _scrollController = ScrollController();
   final PageController _pageController = PageController(initialPage: 1000000);
   final ValueNotifier<bool> _isScrolled = ValueNotifier<bool>(false);
+  int _currentPageOffset = 0;
+  String? _uncategorizedCategoryPk;
   List<int> selectedTransactionIDs = [];
   GlobalKey<MonthSelectorState> monthSelectorStateKey = GlobalKey();
   SearchFilters searchFilters = SearchFilters();
@@ -83,6 +86,30 @@ class TransactionsListPageState extends State<TransactionsListPage>
       skipDateTimeRange: true,
       skipSearchQuery: true,
     );
+    _loadUncategorizedCategoryPk();
+  }
+
+  Future<void> _loadUncategorizedCategoryPk() async {
+    final List<TransactionCategory> cats =
+        await database.getAllCategories(allCategories: true);
+    String? matchPk;
+    for (final TransactionCategory c in cats) {
+      if (c.categoryPk == "0") continue;
+      final String lower = c.name.trim().toLowerCase();
+      if (lower.contains("uncategorized") ||
+          lower == "other" ||
+          lower == "others" ||
+          lower == "misc" ||
+          lower == "general") {
+        matchPk = c.categoryPk;
+        break;
+      }
+    }
+    if (mounted && matchPk != null) {
+      setState(() {
+        _uncategorizedCategoryPk = matchPk;
+      });
+    }
   }
 
   @override
@@ -325,6 +352,54 @@ class TransactionsListPageState extends State<TransactionsListPage>
                           ),
                         const SliverToBoxAdapter(child: SizedBox(height: 5)),
                         SliverToBoxAdapter(
+                          child: _QuickHistoryFilterChips(
+                            isCurrentMonth: _currentPageOffset == 0,
+                            searchFilters: searchFilters,
+                            uncategorizedCategoryPk: _uncategorizedCategoryPk,
+                            onJumpToCurrentMonth: () {
+                              if (_currentPageOffset == 0) return;
+                              _pageController.animateToPage(
+                                _pageController.initialPage,
+                                duration: const Duration(milliseconds: 500),
+                                curve: Curves.easeInOutCubicEmphasized,
+                              );
+                            },
+                            onToggleExpenseIncome: (ExpenseIncome type) {
+                              setState(() {
+                                if (searchFilters.expenseIncome
+                                    .contains(type)) {
+                                  searchFilters.expenseIncome.remove(type);
+                                } else {
+                                  searchFilters.expenseIncome
+                                    ..clear()
+                                    ..add(type);
+                                }
+                              });
+                              updateSettings(
+                                "transactionsListPageSetFiltersString",
+                                searchFilters.getFilterString(),
+                                updateGlobalState: false,
+                              );
+                            },
+                            onToggleUncategorized: () {
+                              final String? pk = _uncategorizedCategoryPk;
+                              if (pk == null) return;
+                              setState(() {
+                                if (searchFilters.categoryPks.contains(pk)) {
+                                  searchFilters.categoryPks.remove(pk);
+                                } else {
+                                  searchFilters.categoryPks.add(pk);
+                                }
+                              });
+                              updateSettings(
+                                "transactionsListPageSetFiltersString",
+                                searchFilters.getFilterString(),
+                                updateGlobalState: false,
+                              );
+                            },
+                          ),
+                        ),
+                        SliverToBoxAdapter(
                           child: AppliedFilterChips(
                             searchFilters: searchFilters,
                             openFiltersSelection: () {
@@ -350,6 +425,11 @@ class TransactionsListPageState extends State<TransactionsListPage>
                       onPageChanged: (int index) {
                         final int pageOffset =
                             index - _pageController.initialPage;
+                        if (_currentPageOffset != pageOffset) {
+                          setState(() {
+                            _currentPageOffset = pageOffset;
+                          });
+                        }
                         DateTime startDate = DateTime.now()
                             .firstDayOfMonth()
                             .justDay(monthOffset: pageOffset);
@@ -439,6 +519,133 @@ class TransactionsListPageState extends State<TransactionsListPage>
           },
         );
       },
+    );
+  }
+}
+
+class _QuickHistoryFilterChips extends StatelessWidget {
+  const _QuickHistoryFilterChips({
+    required this.isCurrentMonth,
+    required this.searchFilters,
+    required this.uncategorizedCategoryPk,
+    required this.onJumpToCurrentMonth,
+    required this.onToggleExpenseIncome,
+    required this.onToggleUncategorized,
+  });
+
+  final bool isCurrentMonth;
+  final SearchFilters searchFilters;
+  final String? uncategorizedCategoryPk;
+  final VoidCallback onJumpToCurrentMonth;
+  final ValueChanged<ExpenseIncome> onToggleExpenseIncome;
+  final VoidCallback onToggleUncategorized;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isExpense =
+        searchFilters.expenseIncome.contains(ExpenseIncome.expense);
+    final bool isIncome =
+        searchFilters.expenseIncome.contains(ExpenseIncome.income);
+    final bool isUncategorized = uncategorizedCategoryPk != null &&
+        searchFilters.categoryPks.contains(uncategorizedCategoryPk);
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsetsDirectional.symmetric(
+        horizontal: getHorizontalPaddingConstrained(context) + 14,
+        vertical: 4,
+      ),
+      child: Row(
+        children: [
+          _QuickFilterPill(
+            label: "This Month",
+            selected: isCurrentMonth,
+            onTap: onJumpToCurrentMonth,
+          ),
+          const SizedBox(width: 8),
+          _QuickFilterPill(
+            label: "expense".tr().capitalizeFirst,
+            selected: isExpense,
+            accentColor: getColor(context, "expenseAmount"),
+            onTap: () => onToggleExpenseIncome(ExpenseIncome.expense),
+          ),
+          const SizedBox(width: 8),
+          _QuickFilterPill(
+            label: "income".tr().capitalizeFirst,
+            selected: isIncome,
+            accentColor: getColor(context, "incomeAmount"),
+            onTap: () => onToggleExpenseIncome(ExpenseIncome.income),
+          ),
+          if (uncategorizedCategoryPk != null) ...[
+            const SizedBox(width: 8),
+            _QuickFilterPill(
+              label: "Uncategorized",
+              selected: isUncategorized,
+              onTap: onToggleUncategorized,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickFilterPill extends StatelessWidget {
+  const _QuickFilterPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.accentColor,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Color? accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final Color bgColor = selected
+        ? (accentColor != null
+            ? accentColor!.withValues(alpha: 0.16)
+            : colorScheme.primaryContainer)
+        : (appStateSettings["materialYou"]
+            ? colorScheme.secondaryContainer.withValues(alpha: 0.45)
+            : colorScheme.surfaceContainerHighest.withValues(alpha: 0.55));
+    final Color borderColor = selected
+        ? (accentColor ?? colorScheme.primary).withValues(alpha: 0.55)
+        : colorScheme.outlineVariant.withValues(alpha: 0.4);
+    final Color fgColor = selected
+        ? (accentColor ?? colorScheme.onPrimaryContainer)
+        : colorScheme.onSurface.withValues(alpha: 0.85);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 12,
+              vertical: 6,
+            ),
+            child: TextFont(
+              text: label,
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+              textColor: fgColor,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

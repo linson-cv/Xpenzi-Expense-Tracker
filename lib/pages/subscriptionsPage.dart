@@ -139,30 +139,33 @@ class SubscriptionsPageState extends State<SubscriptionsPage> {
                   delegate: SliverChildBuilderDelegate(
                     (BuildContext context, int index) {
                       Transaction transaction = snapshot.data![index];
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const HorizontalBreak(
-                              padding: EdgeInsetsDirectional.only(
-                                  top: 4, bottom: 6)),
-                          TransactionEntry(
-                            aboveWidget: UpcomingTransactionDateHeader(
-                              selectedType: selectedType,
-                              transaction: transaction,
-                            ),
-                            openPage: AddTransactionPage(
-                              transaction: transaction,
-                              routesToPopAfterDelete:
-                                  RoutesToPopAfterDelete.One,
-                            ),
-                            transaction: transaction,
-                            listID: pageId,
-                          ),
-                          if (index == (snapshot.data?.length ?? 0) - 1)
+                      return SwipeableScheduledEntry(
+                        transaction: transaction,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             const HorizontalBreak(
                                 padding: EdgeInsetsDirectional.only(
                                     top: 4, bottom: 6)),
-                        ],
+                            TransactionEntry(
+                              aboveWidget: UpcomingTransactionDateHeader(
+                                selectedType: selectedType,
+                                transaction: transaction,
+                              ),
+                              openPage: AddTransactionPage(
+                                transaction: transaction,
+                                routesToPopAfterDelete:
+                                    RoutesToPopAfterDelete.One,
+                              ),
+                              transaction: transaction,
+                              listID: pageId,
+                            ),
+                            if (index == (snapshot.data?.length ?? 0) - 1)
+                              const HorizontalBreak(
+                                  padding: EdgeInsetsDirectional.only(
+                                      top: 4, bottom: 6)),
+                          ],
+                        ),
                       );
                     },
                     childCount: snapshot.data?.length,
@@ -199,44 +202,67 @@ class UpcomingTransactionDateHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     int daysDifference =
         DateTime.now().justDay().difference(transaction.dateCreated).inDays;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final bool isRecurring =
+        transaction.type == TransactionSpecialType.subscription ||
+            transaction.type == TransactionSpecialType.repetitive;
+    final bool canAct = transaction.paid == false &&
+        transaction.skipPaid == false &&
+        (isRecurring || transaction.type == TransactionSpecialType.upcoming);
+    final String formattedDate = isRecurring
+        ? getWordedDateShort(
+            transaction.dateCreated,
+            includeYear: transaction.dateCreated.year != DateTime.now().year,
+            showTodayTomorrow: false,
+          )
+        : getWordedDateShortMore(transaction.dateCreated);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Flexible(
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(bottom: 3, end: 5),
-            child: Row(
-              children: [
-                TextFont(
-                  text: getWordedDateShortMore(
-                    transaction.dateCreated,
-                  ),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 17,
-                ),
-                daysDifference != 0
-                    ? Flexible(
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(bottom: 3, end: 5),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: TextFont(
+                        text: isRecurring
+                            ? (daysDifference > 0
+                                ? "Due: $formattedDate"
+                                : "Next: $formattedDate")
+                            : formattedDate,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 17,
+                        maxLines: 1,
+                      ),
+                    ),
+                    if (daysDifference != 0 &&
+                        (!isRecurring || daysDifference > 0))
+                      Flexible(
                         child: TextFont(
                           fontSize: 17,
+                          maxLines: 1,
                           textColor: daysDifference > 0
                               ? getColor(context, "unPaidOverdue")
                               : getColor(context, "textLight"),
-                          text: " • ${daysDifference.abs()} ${daysDifference.abs() == 1
-                                  ? "day".tr()
-                                  : "days".tr()}${daysDifference > 0
-                                  ? " ${"overdue".tr().toLowerCase()}"
-                                  : ""}",
+                          text: isRecurring
+                              ? " • ${"overdue".tr().toLowerCase()}"
+                              : " • ${daysDifference.abs()} ${daysDifference.abs() == 1
+                                      ? "day".tr()
+                                      : "days".tr()}${daysDifference > 0
+                                      ? " ${"overdue".tr().toLowerCase()}"
+                                      : ""}",
                           fontWeight: FontWeight.bold,
                         ),
-                      )
-                    : const SizedBox(),
-              ],
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
-        transaction.type == TransactionSpecialType.repetitive ||
-                transaction.type == TransactionSpecialType.subscription
-            ? Column(
+            if (isRecurring)
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Row(
@@ -301,9 +327,184 @@ class UpcomingTransactionDateHeader extends StatelessWidget {
                             ),
                     ),
                 ],
-              )
-            : const SizedBox(),
+              ),
+          ],
+        ),
+        if (canAct)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: 4, bottom: 2),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                _HeaderActionPill(
+                  label: "skip".tr().capitalizeFirst,
+                  icon: appStateSettings["outlinedIcons"]
+                      ? Icons.skip_next_outlined
+                      : Icons.skip_next_rounded,
+                  isPrimary: false,
+                  onTap: () => openSkipPopup(context, transaction),
+                ),
+                const SizedBox(width: 8),
+                _HeaderActionPill(
+                  label: (transaction.income ? "deposit".tr() : "pay".tr())
+                      .capitalizeFirst,
+                  icon: appStateSettings["outlinedIcons"]
+                      ? Icons.check_circle_outlined
+                      : Icons.check_circle_rounded,
+                  isPrimary: true,
+                  onTap: () => openPayPopup(context, transaction),
+                ),
+              ],
+            ),
+          ),
       ],
+    );
+  }
+}
+
+class _HeaderActionPill extends StatelessWidget {
+  const _HeaderActionPill({
+    required this.label,
+    required this.icon,
+    required this.isPrimary,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isPrimary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final Color bgColor = isPrimary
+        ? colorScheme.primaryContainer
+        : (appStateSettings["materialYou"]
+            ? colorScheme.secondaryContainer.withValues(alpha: 0.65)
+            : getColor(context, "lightDarkAccent"));
+    final Color fgColor = isPrimary
+        ? colorScheme.onPrimaryContainer
+        : colorScheme.onSecondaryContainer;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 10,
+              vertical: 4.5,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 15, color: fgColor),
+                const SizedBox(width: 4),
+                TextFont(
+                  text: label,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  textColor: fgColor,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SwipeableScheduledEntry extends StatelessWidget {
+  const SwipeableScheduledEntry({
+    super.key,
+    required this.transaction,
+    required this.child,
+  });
+
+  final Transaction transaction;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool canSwipe = transaction.paid == false &&
+        transaction.skipPaid == false &&
+        (transaction.type == TransactionSpecialType.subscription ||
+            transaction.type == TransactionSpecialType.repetitive ||
+            transaction.type == TransactionSpecialType.upcoming);
+    if (!canSwipe) return child;
+
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final String payLabel =
+        (transaction.income ? "deposit".tr() : "pay".tr()).capitalizeFirst;
+    final String skipLabel = "skip".tr().capitalizeFirst;
+
+    return Dismissible(
+      key: ValueKey("swipe_${transaction.transactionPk}"),
+      direction: DismissDirection.horizontal,
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          await markAsPaid(transaction: transaction);
+        } else if (direction == DismissDirection.endToStart) {
+          await markAsSkipped(transaction: transaction);
+        }
+        return false;
+      },
+      background: Container(
+        alignment: AlignmentDirectional.centerStart,
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+        color: colorScheme.primaryContainer.withValues(alpha: 0.75),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              appStateSettings["outlinedIcons"]
+                  ? Icons.check_circle_outlined
+                  : Icons.check_circle_rounded,
+              color: colorScheme.onPrimaryContainer,
+            ),
+            const SizedBox(width: 8),
+            TextFont(
+              text: payLabel,
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              textColor: colorScheme.onPrimaryContainer,
+            ),
+          ],
+        ),
+      ),
+      secondaryBackground: Container(
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+        color: colorScheme.secondaryContainer.withValues(alpha: 0.75),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFont(
+              text: skipLabel,
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              textColor: colorScheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              appStateSettings["outlinedIcons"]
+                  ? Icons.skip_next_outlined
+                  : Icons.skip_next_rounded,
+              color: colorScheme.onSecondaryContainer,
+            ),
+          ],
+        ),
+      ),
+      child: child,
     );
   }
 }

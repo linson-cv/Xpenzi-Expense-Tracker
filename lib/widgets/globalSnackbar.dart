@@ -19,6 +19,8 @@ class SnackbarMessage {
   IconData? icon;
   Duration timeout;
   VoidCallback? onTap;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   SnackbarMessage({
     this.title = "",
@@ -26,6 +28,8 @@ class SnackbarMessage {
     this.icon,
     this.timeout = const Duration(milliseconds: 3500),
     this.onTap,
+    this.actionLabel,
+    this.onAction,
   });
 }
 
@@ -247,6 +251,38 @@ class GlobalSnackbarState extends State<GlobalSnackbar>
                                   ],
                                 ),
                               ),
+                              if (currentMessage?.actionLabel != null &&
+                                  currentMessage?.onAction != null)
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                      start: 10),
+                                  child: Tappable(
+                                    borderRadius: 10,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.14),
+                                    onTap: () {
+                                      final VoidCallback? action =
+                                          currentMessage?.onAction;
+                                      animateOut();
+                                      action?.call();
+                                    },
+                                    child: Padding(
+                                      padding:
+                                          const EdgeInsetsDirectional.symmetric(
+                                              horizontal: 10, vertical: 6),
+                                      child: TextFont(
+                                        text: currentMessage!.actionLabel!,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        textColor: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ],

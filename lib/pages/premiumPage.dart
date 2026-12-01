@@ -10,7 +10,6 @@ import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/breathingAnimation.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
-import 'package:budget/widgets/moreIcons.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
@@ -108,43 +107,47 @@ class PremiumPage extends StatelessWidget {
                                       SubscriptionFeature(
                                         iconData:
                                             appStateSettings["outlinedIcons"]
-                                                ? Icons.favorite_outlined
-                                                : Icons.favorite_rounded,
-                                        label: "support-the-developer".tr(),
+                                                ? Icons.category_outlined
+                                                : Icons.category_rounded,
+                                        label: "Pro Icon Packs & Shapes",
                                         description:
-                                            "support-the-developer-description"
-                                                .tr(),
+                                            "Unlock all premium category icon packs and custom shapes.",
                                       ),
                                       SubscriptionFeature(
                                         iconData:
                                             appStateSettings["outlinedIcons"]
-                                                ? Icons.donut_small_outlined
-                                                : MoreIcons.chart_pie,
-                                        label:
-                                            "unlimited-budgets-and-goals".tr(),
+                                                ? Icons.battery_saver_outlined
+                                                : Icons.battery_saver_rounded,
+                                        label: "Battery-Optimized Auto-Reader",
                                         description:
-                                            "unlimited-budgets-and-goals-description"
-                                                .tr(),
+                                            "Capture bank & UPI alerts with zero background drain (Real-Time Reader stays free).",
                                       ),
                                       SubscriptionFeature(
                                         iconData:
                                             appStateSettings["outlinedIcons"]
-                                                ? Icons.history_outlined
-                                                : Icons.history_rounded,
-                                        label: "past-budget-periods".tr(),
+                                                ? Icons.account_balance_wallet_outlined
+                                                : Icons.account_balance_wallet_rounded,
+                                        label: "Unlimited Accounts",
                                         description:
-                                            "past-budget-periods-description"
-                                                .tr(),
+                                            "Track unlimited bank, card, UPI, and cash wallets.",
+                                      ),
+                                      SubscriptionFeature(
+                                        iconData:
+                                            appStateSettings["outlinedIcons"]
+                                                ? Icons.cloud_done_outlined
+                                                : Icons.cloud_done_rounded,
+                                        label: "Unlimited Cloud Backups & Sync",
+                                        description:
+                                            "Unlimited Drive backup history & instant sync (1 daily backup stays free).",
                                       ),
                                       SubscriptionFeature(
                                         iconData:
                                             appStateSettings["outlinedIcons"]
                                                 ? Icons.color_lens_outlined
                                                 : Icons.color_lens_rounded,
-                                        label: "unlimited-color-picker".tr(),
+                                        label: "Custom Accent Themes",
                                         description:
-                                            "unlimited-color-picker-description"
-                                                .tr(),
+                                            "Personalize Xpenzi with custom colors, themes, and support development.",
                                       ),
                                     ],
                                   ),
@@ -621,46 +624,50 @@ void listenToPurchaseUpdated({
 Future<Map<String, ProductDetails>> initializeStoreAndPurchases(
     {required BuildContext context, required bool popRouteWithPurchase}) async {
   if (tryStoreEnabled == true) {
-    print("Loading Store");
-    final bool available = await InAppPurchase.instance.isAvailable();
-    if (available) {
-      //Reset any purchases if we can connect to the store, they will be restored if a purchase was made
-      updateSettings("purchaseID", null, updateGlobalState: false);
+    try {
+      print("Loading Store");
+      final bool available = await InAppPurchase.instance.isAvailable();
+      if (available) {
+        //Reset any purchases if we can connect to the store, they will be restored if a purchase was made
+        updateSettings("purchaseID", null, updateGlobalState: false);
 
-      Stream<List<PurchaseDetails>> purchaseUpdated =
-          InAppPurchase.instance.purchaseStream;
-      purchaseListener?.cancel();
-      purchaseListener = purchaseUpdated.listen(
-        (purchaseDetailsList) {
-          listenToPurchaseUpdated(
-            purchaseDetailsList: purchaseDetailsList,
-            context: context,
-            popRouteWithPurchase: popRouteWithPurchase,
-          );
-        },
-        onDone: () {
-          purchaseListener?.cancel();
-          purchaseListener = null;
-        },
-        onError: (error) {
-          print(error);
-          purchaseListener = null;
-        },
-      );
-      final ProductDetailsResponse response = await InAppPurchase.instance
-          .queryProductDetails(productIDs.values.toSet());
-      if (response.notFoundIDs.isNotEmpty) {
-        print("Some products not found...");
-      } else {
-        storeProducts = {
-          for (var product in response.productDetails) product.id: product
-        };
-        print("Products Loaded");
-        print(storeProducts);
+        Stream<List<PurchaseDetails>> purchaseUpdated =
+            InAppPurchase.instance.purchaseStream;
+        purchaseListener?.cancel();
+        purchaseListener = purchaseUpdated.listen(
+          (purchaseDetailsList) {
+            listenToPurchaseUpdated(
+              purchaseDetailsList: purchaseDetailsList,
+              context: context,
+              popRouteWithPurchase: popRouteWithPurchase,
+            );
+          },
+          onDone: () {
+            purchaseListener?.cancel();
+            purchaseListener = null;
+          },
+          onError: (error) {
+            print(error);
+            purchaseListener = null;
+          },
+        );
+        final ProductDetailsResponse response = await InAppPurchase.instance
+            .queryProductDetails(productIDs.values.toSet());
+        if (response.notFoundIDs.isNotEmpty) {
+          print("Some products not found...");
+        } else {
+          storeProducts = {
+            for (var product in response.productDetails) product.id: product
+          };
+          print("Products Loaded");
+          print(storeProducts);
+        }
+        print("Restoring any purchases");
+        await InAppPurchase.instance.restorePurchases();
+        return storeProducts;
       }
-      print("Restoring any purchases");
-      await InAppPurchase.instance.restorePurchases();
-      return storeProducts;
+    } catch (e) {
+      print("Store initialization skipped cleanly: $e");
     }
   }
 
@@ -840,13 +847,14 @@ class ProductsState extends State<Products> {
         context: context,
         popRouteWithPurchase: widget.popRouteWithPurchase,
       );
+      if (!mounted) return;
       setState(() {
         hasProducts = products.isNotEmpty;
         loading = false;
       });
     });
     Future.delayed(const Duration(milliseconds: 3500), () async {
-      if (loading) {
+      if (mounted && loading) {
         setState(() {
           loading = false;
         });
@@ -865,21 +873,13 @@ class ProductsState extends State<Products> {
               ? loading == true
                   ? const SizedBox.shrink()
                   : StatusBox(
-                      title: "error-getting-products".tr(),
-                      description: "error-getting-products-description".tr() +
-                          (kDebugMode && tryStoreEnabled == false
-                              ? " Store disabled in debug mode! Enable `tryStoreEnabled`"
-                              : ""),
+                      title: "Free Launch Offer",
+                      description:
+                          "All Xpenzi Pro features are unlocked free for early users during our launch offer. Paid plans coming soon!",
                       icon: appStateSettings["outlinedIcons"]
-                          ? Icons.warning_outlined
-                          : Icons.warning_rounded,
-                      color: Theme.of(context).colorScheme.error,
-                      onTap: () {
-                        initializeStoreAndPurchases(
-                          context: context,
-                          popRouteWithPurchase: widget.popRouteWithPurchase,
-                        );
-                      },
+                          ? Icons.auto_awesome_outlined
+                          : Icons.auto_awesome_rounded,
+                      color: Theme.of(context).colorScheme.primary,
                       forceDark: true,
                     )
               : Padding(
@@ -1459,40 +1459,40 @@ class PremiumBanner extends StatelessWidget {
                                       MainAxisAlignment.spaceBetween,
                                   children: [
                                     const XpenziProBanner(),
-                                    purchased
-                                        ? Container(
-                                            margin:
-                                                const EdgeInsetsDirectional.symmetric(
-                                                    horizontal: 5),
-                                            padding:
-                                                const EdgeInsetsDirectional.symmetric(
-                                                    horizontal: 12,
-                                                    vertical: 5),
-                                            decoration: BoxDecoration(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .secondaryContainer,
-                                              borderRadius:
-                                                  BorderRadiusDirectional
-                                                      .circular(100),
-                                              boxShadow:
-                                                  boxShadowGeneral(context),
-                                            ),
-                                            child: TextFont(
-                                              text: appStateSettings[
-                                                          "purchaseID"] ==
+                                    if (purchased || storeProducts.isEmpty)
+                                      Container(
+                                        margin:
+                                            const EdgeInsetsDirectional.symmetric(
+                                                horizontal: 5),
+                                        padding:
+                                            const EdgeInsetsDirectional.symmetric(
+                                                horizontal: 12,
+                                                vertical: 5),
+                                        decoration: BoxDecoration(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .secondaryContainer,
+                                          borderRadius:
+                                              BorderRadiusDirectional
+                                                  .circular(100),
+                                          boxShadow:
+                                              boxShadowGeneral(context),
+                                        ),
+                                        child: TextFont(
+                                          text: purchased
+                                              ? (appStateSettings["purchaseID"] ==
                                                       productIDs["lifetime"]
                                                   ? "lifetime".tr()
-                                                  : "active".tr(),
-                                              textColor: Theme.of(context)
-                                                  .colorScheme
-                                                  .onSecondaryContainer
-                                                  .withValues(alpha: 0.8),
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 15,
-                                            ),
-                                          )
-                                        : const SizedBox.shrink(),
+                                                  : "active".tr())
+                                              : "Free Offer",
+                                          textColor: Theme.of(context)
+                                              .colorScheme
+                                              .onSecondaryContainer
+                                              .withValues(alpha: 0.85),
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
+                                      ),
                                   ],
                                 ),
                                 purchased
@@ -1501,7 +1501,9 @@ class PremiumBanner extends StatelessWidget {
                                         children: [
                                           Flexible(
                                             child: TextFont(
-                                              text: "${"budget-like-a-pro".tr()} $globalAppName Pro",
+                                              text: storeProducts.isEmpty
+                                                  ? "All Pro features unlocked free as an initial launch offer"
+                                                  : "${"budget-like-a-pro".tr()} $globalAppName Pro",
                                               fontSize: 15,
                                               maxLines: 3,
                                               textColor: Colors.black,

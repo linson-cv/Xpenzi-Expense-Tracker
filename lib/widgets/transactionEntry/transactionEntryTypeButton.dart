@@ -162,9 +162,44 @@ class TransactionEntryTypeButton extends StatelessWidget {
   final Transaction transaction;
   @override
   Widget build(BuildContext context) {
+    final bool canSkip = transaction.paid == false &&
+        transaction.skipPaid == false &&
+        (transaction.type == TransactionSpecialType.subscription ||
+            transaction.type == TransactionSpecialType.repetitive ||
+            transaction.type == TransactionSpecialType.upcoming);
+
     return transaction.type != null
         ? Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
+              if (canSkip)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 3.0),
+                  child: Tappable(
+                    color: Colors.transparent,
+                    borderRadius: 10,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                          vertical: 8, horizontal: 3),
+                      child: Container(
+                        padding: const EdgeInsetsDirectional.symmetric(
+                            vertical: 6, horizontal: 7),
+                        decoration: BoxDecoration(
+                            color: getColor(context, "lightDarkAccent"),
+                            borderRadius: const BorderRadiusDirectional.all(
+                                Radius.circular(10))),
+                        child: TextFont(
+                          text: "skip".tr().capitalizeFirst,
+                          fontSize: 14,
+                          textColor: getColor(context, "textLight"),
+                        ),
+                      ),
+                    ),
+                    onTap: () {
+                      openSkipPopup(context, transaction);
+                    },
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 3.0),
                 child: Tappable(
