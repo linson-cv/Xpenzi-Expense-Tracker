@@ -183,50 +183,57 @@ class AskAiQueryEngine {
         ? <String>[]
         : wallets.map((w) => w.name).toSet().toList();
 
-    // 2. Try fast deterministic local parse first
+    // 2. Hybrid orchestrator: compute local hints as fallback, but let AI
+    // plan natural-language queries flexibly whenever configured.
     final localHint = _tryLocalParse(query, now, allCategories, wallets);
 
     AiQueryParsedFilter parsedFilter;
-    if (localHint.isComplete) {
-      parsedFilter = localHint.filter;
-    } else if (!aiManager.isConfigured()) {
-      if (localHint.filter.hasAnyFilter) {
-        parsedFilter = localHint.filter;
-      } else {
-        throw Exception(
-          "This complex question requires an AI provider. Add an API key in AI Settings, or ask by timeframe/category (e.g. \"spent last month\", \"biggest expense this week\", or \"groceries this month\").",
-        );
-      }
-    } else {
-      // 3. Single LLM call to extract structured query plan
+    if (aiManager.isConfigured()) {
       final aiFilter = await _extractQueryIntent(
         query: query,
         now: now,
         categoryNames: categoryNames,
         walletNames: walletNames,
       );
-
-      // Merge LLM output with local hints so date/polarity/aggregation never drop
-      parsedFilter = _mergeFilters(aiFilter, localHint.filter);
-
+      parsedFilter = aiFilter.hasAnyFilter
+          ? _mergeFilters(aiFilter, localHint.filter)
+          : localHint.filter;
       if (!parsedFilter.hasAnyFilter) {
         throw Exception(
           "Could not understand that query. Try including a timeframe, category, account, or keyword (e.g. \"spent this month\" or \"groceries last week\").",
         );
       }
+    } else if (localHint.filter.hasAnyFilter) {
+      parsedFilter = localHint.filter;
+    } else {
+      throw Exception(
+        "This complex question requires an AI provider. Add an API key in AI Settings, or ask by timeframe/category (e.g. \"spent last month\", \"biggest expense this week\", or \"groceries this month\").",
+      );
     }
 
-    // 4. Resolve matched Category / Subcategory and Wallet FKs
-    final matchedCategory = _resolveCategory(
+    // 3. Resolve matched Category / Subcategory, Wallet, and cross-check
+    // searchQuery against wallet/category names so e.g. "pluxee" -> walletPk.
+    TransactionCategory? matchedCategory = _resolveCategory(
       categoryName: parsedFilter.categoryName,
       allCategories: allCategories,
     );
-    final matchedWalletPk = _resolveWalletPk(
+    String? matchedWalletPk = _resolveWalletPk(
       walletName: parsedFilter.walletName,
       wallets: wallets,
     );
+    String? effectiveSearchQuery = parsedFilter.searchQuery;
+    if (matchedWalletPk == null && effectiveSearchQuery != null) {
+      final String? searchMatchedWalletPk = _resolveWalletPk(
+        walletName: effectiveSearchQuery,
+        wallets: wallets,
+      );
+      if (searchMatchedWalletPk != null) {
+        matchedWalletPk = searchMatchedWalletPk;
+        effectiveSearchQuery = null;
+      }
+    }
 
-    // 5. Construct SearchFilters for local SQLite query
+    // 4. Construct SearchFilters for local SQLite query
     final dateRange = _resolveDateRange(
       startDate: parsedFilter.startDate,
       endDate: parsedFilter.endDate,
@@ -243,7 +250,7 @@ class AskAiQueryEngine {
           ? [matchedCategory.categoryPk]
           : [],
       subcategoryPks: isSubcategory ? [matchedCategory.categoryPk] : [],
-      searchQuery: parsedFilter.searchQuery,
+      searchQuery: effectiveSearchQuery,
       expenseIncome: parsedFilter.isIncome == true
           ? [ExpenseIncome.income]
           : parsedFilter.isIncome == false
@@ -607,9 +614,10 @@ class AskAiQueryEngine {
         .where((t) => t.isNotEmpty && !fillerWords.contains(t))
         .toList();
 
-    // If remaining tokens match an exact category or wallet name, resolve it locally
+    // If remaining tokens match a category, wallet, or keyword, resolve locally
     String? matchedCategoryName;
     String? matchedWalletName;
+    String? matchedSearchQuery;
     if (residualTokens.isNotEmpty) {
       final residualPhrase = residualTokens.join(' ');
       final exactCat = allCategories
@@ -625,6 +633,27 @@ class AskAiQueryEngine {
         if (exactWallet != null) {
           matchedWalletName = exactWallet.name;
           residualTokens.clear();
+        } else if (residualPhrase.length >= 3) {
+          final partialWallet = wallets
+              .where((w) => w.name.trim().toLowerCase().contains(residualPhrase))
+              .firstOrNull;
+          if (partialWallet != null) {
+            matchedWalletName = partialWallet.name;
+            residualTokens.clear();
+          } else {
+            final partialCat = allCategories
+                .where(
+                    (c) => c.name.trim().toLowerCase().contains(residualPhrase))
+                .firstOrNull;
+            if (partialCat != null) {
+              matchedCategoryName = partialCat.name;
+              residualTokens.clear();
+            } else {
+              matchedSearchQuery = residualPhrase;
+            }
+          }
+        } else {
+          matchedSearchQuery = residualPhrase;
         }
       }
     }
@@ -643,6 +672,7 @@ class AskAiQueryEngine {
         endDate: endDate,
         categoryName: matchedCategoryName,
         walletName: matchedWalletName,
+        searchQuery: matchedSearchQuery,
         isIncome: isIncome,
         aggregation: aggregation,
         sortBy: sortBy,
@@ -677,7 +707,10 @@ class AskAiQueryEngine {
       endDate: aiFilter.endDate ?? localFilter.endDate,
       categoryName: aiFilter.categoryName ?? localFilter.categoryName,
       walletName: aiFilter.walletName ?? localFilter.walletName,
-      searchQuery: aiFilter.searchQuery,
+      searchQuery: aiFilter.searchQuery ??
+          (aiFilter.categoryName == null && aiFilter.walletName == null
+              ? localFilter.searchQuery
+              : null),
       isIncome: aiFilter.isIncome ?? localFilter.isIncome,
       minAmount: aiFilter.minAmount ?? localFilter.minAmount,
       maxAmount: aiFilter.maxAmount ?? localFilter.maxAmount,

@@ -1,17 +1,28 @@
 {
-  "version": "1.5.2+48",
-  "releaseName": "v1.5.2 Subscription Actions, Swipe & Undo, and Quiet Startup",
-  "releasedDate": "2026-12-01",
+  "version": "1.5.3+49",
+  "releaseName": "v1.5.3 Performance Optimizations & UI Polish",
+  "releasedDate": "2026-12-15",
   "majorChanges": [],
   "notes": [
-    "🔁 Dedicated Pay & Skip Actions: Separated Skip from the Pay dialog and added quick Pay & Skip buttons on Subscription/Scheduled cards and the transaction detail bar",
-    "📆 Next Deduction Date: Subscriptions now display Next: <date> (or Due: <date> • overdue) using your chosen date format",
-    "👆 Swipe-to-Pay / Skip & Undo: Swipe right to Pay or left to Skip on Subscriptions and Scheduled lists, with an instant Undo action in the notification banner",
-    "📊 Budget Pacing & Recurring Projections: Active budgets now show On pace / Behind pace alongside daily allowance, and Recurring Hub normalizes monthly and annual estimates",
-    "🛡️ Duplicate Guard & Quick History Chips: Warns before saving a duplicate transaction within 15 minutes and adds one-tap This Month / Expense / Income / Uncategorized chips on History",
-    "📅 Compact Date Format Picker & Quiet Startup: Shortened Date Format dropdown labels to fit narrow screens cleanly and stopped unwanted Credential Manager sign-in sheets on app launch"
+    "⚡ Performance Optimizations: Smoother app startup, faster screen updates, and improved overall responsiveness",
+    "📊 Visual & Chart Polish: Cleaner chart labels and refined layout consistency across screens",
+    "🐛 Stability Improvements: General bug fixes and under-the-hood refinements for a more reliable experience"
   ],
   "previousReleases": [
+    {
+      "version": "1.5.2+48",
+      "releaseName": "v1.5.2 Subscription Actions, Swipe & Undo, and Quiet Startup",
+      "releasedDate": "2026-12-01",
+      "majorChanges": [],
+      "notes": [
+        "🔁 Dedicated Pay & Skip Actions: Separated Skip from the Pay dialog and added quick Pay & Skip buttons on Subscription/Scheduled cards and the transaction detail bar",
+        "📆 Next Deduction Date: Subscriptions now display Next: <date> (or Due: <date> • overdue) using your chosen date format",
+        "👆 Swipe-to-Pay / Skip & Undo: Swipe right to Pay or left to Skip on Subscriptions and Scheduled lists, with an instant Undo action in the notification banner",
+        "📊 Budget Pacing & Recurring Projections: Active budgets now show On pace / Behind pace alongside daily allowance, and Recurring Hub normalizes monthly and annual estimates",
+        "🛡️ Duplicate Guard & Quick History Chips: Warns before saving a duplicate transaction within 15 minutes and adds one-tap This Month / Expense / Income / Uncategorized chips on History",
+        "📅 Compact Date Format Picker & Quiet Startup: Shortened Date Format dropdown labels to fit narrow screens cleanly and stopped unwanted Credential Manager sign-in sheets on app launch"
+      ]
+    },
     {
       "version": "1.5.1+47",
       "releaseName": "v1.5.1 Customization, Data Recovery, Faster DB & Search/UI Polish",

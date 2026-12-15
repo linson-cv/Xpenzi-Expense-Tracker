@@ -445,11 +445,11 @@ class _EditHomePageState extends State<EditHomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        // We need to refresh the home page when this route is popped
-        homePageStateKey.currentState?.refreshState();
-        return true;
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          homePageStateKey.currentState?.refreshState();
+        }
       },
       child: PageFramework(
         horizontalPaddingConstrained: true,
@@ -600,7 +600,7 @@ class _EditHomePageState extends State<EditHomePage> {
                 keyOrder = [...enabledKeys, ...disabledKeys];
               });
               updateSettings(getHomePageOrderSettingsKey(context), keyOrder,
-                  pagesNeedingRefresh: [], updateGlobalState: false);
+                  pagesNeedingRefresh: [0], updateGlobalState: false);
               return true;
             },
           ),
@@ -1124,10 +1124,10 @@ void switchHomeScreenSection(
     BuildContext context, String sectionSetting, bool value) {
   if (enableDoubleColumn(context)) {
     updateSettings("${sectionSetting}FullScreen", value,
-        pagesNeedingRefresh: [], updateGlobalState: false);
+        pagesNeedingRefresh: [0], updateGlobalState: false);
   } else {
     updateSettings(sectionSetting, value,
-        pagesNeedingRefresh: [], updateGlobalState: false);
+        pagesNeedingRefresh: [0], updateGlobalState: false);
   }
 }
 

@@ -459,9 +459,16 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
       if (isRatingPopupShown == false && isChangelogShown == false) {
         isBackupReminderShown = openBackupReminderPopupCheck(context);
       }
+      bool isChristmasShown = false;
       if (isRatingPopupShown == false &&
           isChangelogShown == false &&
           isBackupReminderShown == false) {
+        isChristmasShown = openChristmasGreetingPopupCheck(context);
+      }
+      if (isRatingPopupShown == false &&
+          isChangelogShown == false &&
+          isBackupReminderShown == false &&
+          isChristmasShown == false) {
         openOfflineIntelligenceReminderCheck(context);
       }
 
@@ -1201,4 +1208,38 @@ class FadeIndexedStackState extends State<FadeIndexedStack>
       ),
     );
   }
+}
+
+bool openChristmasGreetingPopupCheck(BuildContext context) {
+  final DateTime now = DateTime.now();
+  if (now.month != 12 || now.day < 15 || now.day > 26) {
+    return false;
+  }
+  const String prefKey = "christmasGreetingShownYear";
+  if (sharedPreferences.getInt(prefKey) == now.year) {
+    return false;
+  }
+  sharedPreferences.setInt(prefKey, now.year);
+  openPopup(
+    context,
+    icon: Icons.card_giftcard_rounded,
+    title: "Merry Christmas! 🎄",
+    description:
+        "Wishing you a joyful holiday season from Xpenzi! Enjoy all Pro features unlocked free during our initial launch offer.",
+    onCancelLabel: "Holiday Budget",
+    onCancel: () {
+      popRoute(context);
+      pushRoute(
+        context,
+        const AddBudgetPage(
+          routesToPopAfterDelete: RoutesToPopAfterDelete.None,
+        ),
+      );
+    },
+    onSubmitLabel: "Thank You!",
+    onSubmit: () {
+      popRoute(context);
+    },
+  );
+  return true;
 }

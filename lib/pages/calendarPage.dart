@@ -14,6 +14,7 @@ import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/monthSelector.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 class CalendarPage extends StatefulWidget {
@@ -24,6 +25,7 @@ class CalendarPage extends StatefulWidget {
 }
 
 class _CalendarPageState extends State<CalendarPage> {
+  final GlobalKey<MonthSelectorState> _monthSelectorKey = GlobalKey();
   late DateTime _focusedMonth;
   DateTime? _selectedDay;
 
@@ -35,8 +37,26 @@ class _CalendarPageState extends State<CalendarPage> {
     _selectedDay = DateTime(now.year, now.month, now.day);
   }
 
+  void _jumpToToday() {
+    HapticFeedback.lightImpact();
+    final DateTime now = DateTime.now();
+    setState(() {
+      _focusedMonth = DateTime(now.year, now.month);
+      _selectedDay = DateTime(now.year, now.month, now.day);
+    });
+    _monthSelectorKey.currentState?.setSelectedDateStart(
+      DateTime(now.year, now.month, 1),
+      0,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final DateTime now = DateTime.now();
+    final bool isNotToday = _focusedMonth.year != now.year ||
+        _focusedMonth.month != now.month ||
+        _selectedDay == null ||
+        _selectedDay!.day != now.day;
     final DateTime start =
         DateTime(_focusedMonth.year, _focusedMonth.month, 1);
     final DateTime end =
@@ -45,6 +65,60 @@ class _CalendarPageState extends State<CalendarPage> {
     return PageFramework(
       title: "calendar".tr(),
       dragDownToDismiss: true,
+      actions: [
+        if (isNotToday)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Center(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primaryContainer
+                      .withValues(alpha: 0.75),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: _jumpToToday,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            appStateSettings["outlinedIcons"]
+                                ? Icons.today_outlined
+                                : Icons.today_rounded,
+                            size: 15,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onPrimaryContainer,
+                          ),
+                          const SizedBox(width: 4),
+                          TextFont(
+                            text: "today".tr().capitalizeFirst,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            textColor: Theme.of(context)
+                                .colorScheme
+                                .onPrimaryContainer,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
       slivers: [
         SliverToBoxAdapter(
           child: StreamBuilder<List<Transaction>>(
@@ -97,6 +171,7 @@ class _CalendarPageState extends State<CalendarPage> {
               return Column(
                 children: [
                   MonthSelector(
+                    key: _monthSelectorKey,
                     setSelectedDateStart: (DateTime dateTime, int offset) {
                       setState(() {
                         _focusedMonth = DateTime(dateTime.year, dateTime.month);

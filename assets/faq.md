@@ -20,6 +20,16 @@ On the **Transactions** tab:
 
 ---
 
+## 🤖 Ask AI (Natural-Language Search)
+
+### How do I ask questions about my spending?
+Tap the **Ask AI (✨)** icon in the **Transactions** header or **Search** bar to ask plain-English questions about your finances:
+- **Hybrid Orchestrator**: If you configure your own API key (**Settings > AI Settings** for Gemini, OpenAI, Claude, or Custom), Ask AI turns complex or conversational questions into structured filters and runs them directly against your local SQLite database — your transaction history is never bulk-uploaded.
+- **Works Offline Too**: Even without an API key, the on-device parser answers questions by timeframe, category, account, aggregation, or keyword.
+- **Examples to try**: *"How much did I spend last month on Pluxee?"*, *"Biggest expense this week"*, *"Groceries this month"*, *"Expenses over 500 on ICICI"*, or *"Where did my money go this month?"*.
+
+---
+
 ## 🛡️ Offline Intelligence & Auto-Scanning
 
 ### 3. How does Offline Notification Reading work?

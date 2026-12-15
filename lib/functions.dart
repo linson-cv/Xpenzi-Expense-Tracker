@@ -388,6 +388,32 @@ checkYesterdayTodayTomorrow(DateTime date) {
   return false;
 }
 
+String _formatCustomDate(
+  DateTime date,
+  String customDateFormat,
+  String? locale, {
+  required bool includeYear,
+}) {
+  if (includeYear) {
+    return DateFormat(customDateFormat, locale).format(date);
+  }
+  const Map<String, String> shortWithoutYear = {
+    "dd/MM/yyyy": "dd/MM",
+    "MM/dd/yyyy": "MM/dd",
+    "yyyy-MM-dd": "MM-dd",
+    "dd MMM yyyy": "dd MMM",
+    "MMM dd, yyyy": "MMM dd",
+  };
+  final String pattern = shortWithoutYear[customDateFormat] ??
+      customDateFormat
+          .replaceAll(RegExp(r'[,/\-\s]*y+[,/\-\s]*'), ' ')
+          .trim();
+  if (pattern.isEmpty) {
+    return DateFormat.MMMd(locale).format(date);
+  }
+  return DateFormat(pattern, locale).format(date);
+}
+
 // e.g. Today/Yesterday/Tomorrow/Tuesday/ Mar 15
 String getWordedDateShort(
   DateTime date, {
@@ -407,7 +433,12 @@ String getWordedDateShort(
       (appStateSettings["dateFormat"] ?? "system").toString();
 
   if (customDateFormat != "system" && customDateFormat.isNotEmpty) {
-    return DateFormat(customDateFormat, locale).format(date);
+    return _formatCustomDate(
+      date,
+      customDateFormat,
+      locale,
+      includeYear: includeYear == true,
+    );
   }
 
   if (includeYear) {
@@ -439,7 +470,12 @@ String getWordedDateShortMore(
   final String customDateFormat =
       (appStateSettings["dateFormat"] ?? "system").toString();
   if (customDateFormat != "system" && customDateFormat.isNotEmpty) {
-    final String formatted = DateFormat(customDateFormat, locale).format(date);
+    final String formatted = _formatCustomDate(
+      date,
+      customDateFormat,
+      locale,
+      includeYear: includeYear == true || includeTime == true,
+    );
     if (includeTime) {
       return "$formatted - ${getWordedTime(locale, date)}";
     }

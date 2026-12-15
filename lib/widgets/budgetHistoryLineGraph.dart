@@ -616,7 +616,7 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
                         data: MediaQuery.of(context)
                             .copyWith(textScaler: const TextScaler.linear(1.0)),
                         child: TextFont(
-                          maxLines: 1,
+                          maxLines: 2,
                           textAlign: TextAlign.center,
                           fontSize: 13,
                           text: widget.budget.reoccurrence ==

@@ -31,8 +31,10 @@ class FloatingNavBar extends StatelessWidget {
           );
 
     Color borderColor = isAmoled
-        ? const Color(0xFF262626)
-        : getColor(context, "border").withValues(alpha: 0.4);
+        ? const Color(0xFF333333)
+        : isDark
+            ? Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.55)
+            : getColor(context, "border").withValues(alpha: 0.35);
 
     Color activeIndicatorColor = Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.85);
     Color activeIconColor = Theme.of(context).colorScheme.onPrimaryContainer;
@@ -54,6 +56,10 @@ class FloatingNavBar extends StatelessWidget {
           decoration: BoxDecoration(
             color: navBgColor,
             borderRadius: BorderRadius.circular(32),
+            border: Border.all(
+              color: borderColor,
+              width: isDark ? 1.2 : 1.0,
+            ),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.15),
